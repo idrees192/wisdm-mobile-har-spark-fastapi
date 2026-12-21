@@ -12,7 +12,44 @@ app_port: 7860
 **CS-404 Big Data Analytics (Fall 2026) — NUST Balochistan Campus**  
 **Group 16:** Khizer (41), Muhammad Idrees (42, CMS 511495)
 
-A production-clean full-stack web application and reproducible Big Data ML pipeline for **5-class smartphone Human Activity Recognition** (`Walking`, `Jogging`, `Stairs`, `Sitting`, `Standing`) built on the **WISDM 2019 Smartphone Dataset** (`8,279,115` sensor rows across 51 subjects) using an **Apache Spark Medallion Lakehouse** (Bronze → Silver Parquet → Gold Orientation-Invariant DSP) and served via **FastAPI** with live smartphone `DeviceMotionEvent` inference.
+A production-clean full-stack web application and reproducible Big Data ML pipeline for **5-class smartphone Human Activity Recognition** (`Walking`, `Jogging`, `Stairs`, `Sitting`, `Standing`) built on the **WISDM 2019 Smartphone Dataset** (`8,279,115` sensor rows across 51 subjects) using an **Apache Spark Medallion Lakehouse** (Bronze → Silver Snappy Parquet → Gold Orientation-Invariant DSP) and served via **FastAPI** with live smartphone `DeviceMotionEvent` / W3C Sensor API inference.
+
+---
+
+## System Architecture
+
+![End-to-End System Architecture](report/fig1_system_architecture.png)
+
+---
+
+## Live Web Interface Screenshots
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Tab 1 — Live Phone Sensor Demo &amp; Desktop Simulator</strong><br />
+      <img src="report/ui_tab1_live.png" alt="Tab 1 Live Phone Sensor Demo" width="100%" />
+      <sub>20 Hz rolling 5s waveforms, iOS <code>requestPermission()</code>, 4-tier Gyroscope + W3C Sensor APIs, Hold Mode 3D gravity alignment, and 180° flip invariance toggle.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Tab 2 — Evaluation &amp; Confusion Matrix</strong><br />
+      <img src="report/ui_tab2_eval.png" alt="Tab 2 Evaluation and Confusion Matrix" width="100%" />
+      <sub>Interactive 5×5 subject-independent confusion matrix (Counts / Row % toggle), per-class Precision/Recall/F1 chart, and Spark MLlib comparison from <code>/api/metrics</code>.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Tab 3 — Big Data Benchmarks &amp; Leakage Proof</strong><br />
+      <img src="report/ui_tab3_bench.png" alt="Tab 3 Big Data Benchmarks and Leakage Proof" width="100%" />
+      <sub>Raw TXT vs. Silver Parquet compression (2.46×) &amp; query speedup (8.96×), sensor ablation, Spark Structured Streaming (44.3 win/s), and +19.80% leakage gap.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Tab 4 — Batch Smartphone CSV Upload</strong><br />
+      <img src="report/ui_tab4_csv.png" alt="Tab 4 Upload Phone CSV" width="100%" />
+      <sub>Drag-and-drop <code>Accelerometer.csv</code> + <code>Gyroscope.csv</code> (Sensor Logger, Phyphox, Physics Toolbox, WISDM), auto-resampling (&gt;28 Hz → 20 Hz), and majority vote.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -31,6 +68,17 @@ All metrics in the web dashboard are loaded dynamically from [`artifacts/metrics
 | **Sensor Fusion Ablation** | Accel Only `74.76%` · Gyro Only `74.36%` · **Fused 72-feat `76.93%`** |
 | **Data Leakage Proof** | Random Split `96.73%` vs. Subject-Independent `76.93%` (**+19.80% fake inflation**) |
 
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="report/fig3_confusion_matrix.png" alt="Subject-Independent Confusion Matrix" width="100%" />
+    </td>
+    <td width="50%" valign="top">
+      <img src="report/fig5_ablation_and_leakage.png" alt="Sensor Fusion Ablation and Data Leakage Proof" width="100%" />
+    </td>
+  </tr>
+</table>
+
 ---
 
 ## Orientation-Invariant 72-Feature DSP Pipeline
@@ -42,7 +90,7 @@ All metrics in the web dashboard are loaded dynamically from [`artifacts/metrics
 3. **Gravity-Aligned Vertical vs. Horizontal Projection**: Projects $\mathbf{b}$ onto $\hat{\mathbf{g}}$ to isolate vertical lift (`Stairs`) from horizontal swing (`Walking`) regardless of pocket orientation.
 4. **3D Jerk & Multi-Band FFT**: Rate of change of body motion ($\Delta \mathbf{b}/\Delta t$), zero-crossing rate, Low (`0.5–1.5 Hz`), Mid (`1.5–3.0 Hz`), and High (`3.0–10.0 Hz`) spectral energies, dominant frequency, and Shannon spectral entropy ($\log_2$).
 
-Verified by automated unit tests to maintain **180° phone-flip invariance (`max diff < 1e-9`)** and **zero NaNs**.
+Verified by automated tests to maintain **exact bit-for-bit notebook parity (`0.000e+00`)**, **180° phone-flip invariance (`max diff = 0.000e+00 < 1e-9`)**, and **zero NaNs**.
 
 ---
 
@@ -61,10 +109,16 @@ Verified by automated unit tests to maintain **180° phone-flip invariance (`max
 │   └── index.html                    # Responsive 4-tab UI (Tailwind CSS + Chart.js + DeviceMotionEvent)
 ├── notebooks/
 │   └── Muhammad_Idrees_511495_Group16_BDA_Mobile_HAR_WISDM_v2.ipynb
+├── report/
+│   ├── main.tex                      # Complete Overleaf LaTeX report (NUST logo + 9 figures)
+│   └── *.png                         # Architecture, 300-DPI benchmark charts & live UI screenshots
 ├── tests/
-│   └── test_api.py                   # FastAPI endpoint & CSV integration tests
+│   └── test_api.py                   # FastAPI endpoint, CSV & hand-held alignment tests
 ├── Dockerfile                        # Port 7860 container ready for Hugging Face Spaces (HTTPS)
+├── pytest.ini
+├── report_overleaf.zip               # 1-click upload bundle for Overleaf
 ├── requirements.txt
+├── VERIFICATION_REPORT.md
 └── README.md
 ```
 
@@ -72,8 +126,11 @@ Verified by automated unit tests to maintain **180° phone-flip invariance (`max
 
 ## Local Setup & Running
 
-### 1. Create Virtual Environment & Install Dependencies
+### 1. Clone, Create Virtual Environment & Install Dependencies
 ```bash
+git clone https://github.com/idrees192/wisdm-mobile-har-spark-fastapi.git
+cd wisdm-mobile-har-spark-fastapi
+
 python -m venv .venv
 
 # Windows (PowerShell)
@@ -85,9 +142,9 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Run Unit & API Tests
+### 2. Run Unit & API Tests (10/10 Passing)
 ```bash
-pytest backend/features.py tests/test_api.py -v
+pytest -v
 ```
 
 ### 3. Start the Web Application
@@ -110,7 +167,7 @@ docker run -p 7860:7860 mobile-har-group16
 
 ### Deploy Free on Hugging Face Spaces (HTTPS)
 1. Create a new **Space** on [huggingface.co/spaces](https://huggingface.co/spaces) and select **Docker → Blank** as the SDK.
-2. Push this repository (`Dockerfile`, `requirements.txt`, `backend/`, `frontend/`, `artifacts/`, `README.md`) to your Space repo.
+2. Push this repository (`Dockerfile`, `.dockerignore`, `requirements.txt`, `backend/`, `frontend/`, `artifacts/`, `README.md`) to your Space repo.
 3. Hugging Face automatically builds the container on port `7860` and serves it over **free HTTPS**.
 4. Open the Space URL on your smartphone, go to **Tab 1 — Live Phone Sensor Demo**, tap **Start Phone Sensors (iOS / Android)**, grant Motion & Orientation permission, and watch live activity recognition in real time.
 
@@ -123,5 +180,5 @@ docker run -p 7860:7860 mobile-har-group16
 | `GET` | `/` | Serves the 4-tab web application (`frontend/index.html`) |
 | `GET` | `/api/health` | Returns model status, feature count (`72`), classes, and window config |
 | `GET` | `/api/metrics` | Returns verified PySpark benchmarks & evaluation JSON from `artifacts/metrics_summary.json` |
-| `POST` | `/api/predict` | Accepts `{ "accel": [{"x","y","z"}, ...], "gyro": [{"x","y","z"}, ...] }` (`>= 100` samples @ 20 Hz); returns `{ predicted_activity, confidence, probabilities, inference_ms }` |
+| `POST` | `/api/predict` | Accepts `{ "accel": [{"x","y","z"}, ...], "gyro": [{"x","y","z"}, ...], "placement_mode": "auto" }` (`>= 100` samples @ 20 Hz); returns `{ predicted_activity, confidence, probabilities, inference_ms }` |
 | `POST` | `/api/predict-csv` | Multipart form upload (`accel_file`, `gyro_file`) returning window-by-window predictions and majority vote |
