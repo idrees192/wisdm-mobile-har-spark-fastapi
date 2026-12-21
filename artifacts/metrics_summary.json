@@ -1,0 +1,147 @@
+{
+  "group": "Group 16 \u2014 Khizer (41), Muhammad Idrees (42, CMS 511495)",
+  "course": "CS-404 Big Data Analytics (Fall 2026), NUST Balochistan Campus",
+  "benchmarks": {
+    "raw_txt_mb": 456.2,
+    "silver_parquet_mb": 185.48,
+    "compression_ratio": 2.46,
+    "raw_query_sec": 19.69,
+    "parquet_query_sec": 2.2,
+    "query_speedup": 8.96,
+    "silver_write_sec": 0.0,
+    "total_clean_rows": 8279115,
+    "quarantined_rows": 0,
+    "gold_dsp_sec": 137.2,
+    "stream_windows": 200,
+    "stream_total_sec": 4.51,
+    "stream_throughput_wps": 44.3
+  },
+  "best_spark_model": "Logistic Regression",
+  "spark_models": [
+    {
+      "Model": "Logistic Regression",
+      "Test Accuracy (%)": 80.29,
+      "Weighted F1 (%)": 79.53,
+      "Train+Eval Time (s)": 20.6
+    },
+    {
+      "Model": "Random Forest (150 trees)",
+      "Test Accuracy (%)": 76.13,
+      "Weighted F1 (%)": 74.58,
+      "Train+Eval Time (s)": 115.8
+    },
+    {
+      "Model": "Multilayer Perceptron (MLP)",
+      "Test Accuracy (%)": 66.89,
+      "Weighted F1 (%)": 65.62,
+      "Train+Eval Time (s)": 48.4
+    }
+  ],
+  "ablation": [
+    {
+      "Configuration": "Accelerometer Only (36 feat)",
+      "Features": 36,
+      "Accuracy (%)": 74.76,
+      "Weighted F1 (%)": 73.56
+    },
+    {
+      "Configuration": "Gyroscope Only (36 feat)",
+      "Features": 36,
+      "Accuracy (%)": 74.36,
+      "Weighted F1 (%)": 73.63
+    },
+    {
+      "Configuration": "Accel + Gyro Fused (72 feat)",
+      "Features": 72,
+      "Accuracy (%)": 76.93,
+      "Weighted F1 (%)": 75.73
+    }
+  ],
+  "leakage_proof": {
+    "random_split_acc": 96.73,
+    "subject_independent_acc": 76.93
+  },
+  "per_class_metrics": [
+    {
+      "Activity": "Walking",
+      "Precision": 86.72,
+      "Recall": 49.37,
+      "F1-Score": 62.92,
+      "Windows": 952
+    },
+    {
+      "Activity": "Sitting",
+      "Precision": 79.57,
+      "Recall": 89.6,
+      "F1-Score": 84.29,
+      "Windows": 952
+    },
+    {
+      "Activity": "Stairs",
+      "Precision": 65.65,
+      "Recall": 90.05,
+      "F1-Score": 75.94,
+      "Windows": 864
+    },
+    {
+      "Activity": "Standing",
+      "Precision": 84.85,
+      "Recall": 76.47,
+      "F1-Score": 80.44,
+      "Windows": 952
+    },
+    {
+      "Activity": "Jogging",
+      "Precision": 90.84,
+      "Recall": 96.85,
+      "F1-Score": 93.75,
+      "Windows": 952
+    }
+  ],
+  "confusion_matrix": {
+    "labels": [
+      "Walking",
+      "Sitting",
+      "Stairs",
+      "Standing",
+      "Jogging"
+    ],
+    "matrix": [
+      [
+        470,
+        1,
+        362,
+        40,
+        79
+      ],
+      [
+        2,
+        853,
+        14,
+        83,
+        0
+      ],
+      [
+        59,
+        7,
+        778,
+        6,
+        14
+      ],
+      [
+        3,
+        211,
+        10,
+        728,
+        0
+      ],
+      [
+        8,
+        0,
+        21,
+        1,
+        922
+      ]
+    ]
+  }
+}

@@ -1,0 +1,426 @@
+\documentclass[10pt,a4paper]{article}
+
+% --- Standard Overleaf pdfLaTeX Packages ---
+\usepackage[margin=0.78in, top=0.82in, bottom=0.82in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{hyperref}
+
+% --- Color Palette & Hyperlink Styling ---
+\definecolor{NustBlue}{HTML}{005A9C}
+\definecolor{NustNavy}{HTML}{0F172A}
+\definecolor{AccentBlue}{HTML}{2563EB}
+\definecolor{SoftBg}{HTML}{F8FAFC}
+\definecolor{BorderGray}{HTML}{CBD5E1}
+\definecolor{AlertRose}{HTML}{BE123C}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=NustBlue,
+    citecolor=NustBlue,
+    urlcolor=NustBlue,
+    pdftitle={Mobile Human Activity Recognition (HAR) using WISDM 2019 and Apache Spark},
+    pdfauthor={Khizer, Muhammad Idrees (Group 16, NUST Balochistan Campus)}
+}
+
+% --- Compact Academic Spacing (Targets 9-10 Pages Cleanly) ---
+\setlength{\parskip}{2.8pt}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlist{nosep, leftmargin=1.35em}
+
+\titleformat{\section}{\large\bfseries\color{NustNavy}}{\thesection.}{0.5em}{}[\vspace{-3pt}\color{BorderGray}\titlerule]
+\titlespacing*{\section}{0pt}{9pt}{4.5pt}
+\titleformat{\subsection}{\normalsize\bfseries\color{NustBlue}}{\thesubsection}{0.45em}{}
+\titlespacing*{\subsection}{0pt}{6pt}{2.5pt}
+\captionsetup{font=footnotesize, labelfont=bf, justification=centering, skip=3.5pt}
+
+% Compact Table of Contents spacing
+\renewcommand{\cftsecfont}{\small\bfseries\color{NustNavy}}
+\renewcommand{\cftsubsecfont}{\footnotesize\color{NustNavy}}
+\renewcommand{\cftsecpagefont}{\small\bfseries\color{NustBlue}}
+\renewcommand{\cftsubsecpagefont}{\footnotesize\color{gray}}
+\setlength{\cftbeforesecskip}{3pt}
+\setlength{\cftbeforesubsecskip}{1pt}
+
+% --- Running Header & Footer ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{gray} CS-404 Big Data Analytics --- Group 16}
+\fancyhead[R]{\footnotesize\color{gray} Mobile HAR (WISDM 2019 \& Apache Spark)}
+\fancyfoot[C]{\footnotesize\color{gray} NUST Balochistan Campus (NBC) \quad|\quad Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\begin{document}
+
+% =========================================================================
+% PAGE 1: OFFICIAL NUST FRONT PAGE
+% =========================================================================
+\begin{titlepage}
+    \centering
+    \vspace*{0.4cm}
+    \includegraphics[width=3.6cm]{nust_logo.png}\\[0.45cm]
+    {\large\bfseries\color{NustBlue} NATIONAL UNIVERSITY OF SCIENCES \& TECHNOLOGY (NUST)}\\[0.15cm]
+    {\normalsize\bfseries\color{NustNavy} NUST BALOCHISTAN CAMPUS (NBC), QUETTA}\\[0.12cm]
+    {\small\color{gray} Department of Computer Science}\\[1.1cm]
+
+    \rule{\linewidth}{1.6pt}\\[0.45cm]
+    {\Huge\bfseries\color{NustNavy} Mobile Human Activity Recognition (HAR)\\[0.2cm]
+    using WISDM 2019 \& Apache Spark}\\[0.3cm]
+    {\normalsize\color{gray} Apache Spark Medallion Lakehouse, Orientation-Invariant 72-Feature DSP,\\
+    Subject-Independent Evaluation, Data Leakage Proof, and Live Smartphone Deployment}\\[0.35cm]
+    \rule{\linewidth}{1.6pt}\\[1.0cm]
+
+    {\large\bfseries Semester Project Report}\\[0.15cm]
+    {\normalsize Course: \textbf{CS-404 Big Data Analytics (Fall 2026)}}\\[0.95cm]
+
+    \begin{tabular}{>{\bfseries}l c l}
+        \toprule
+        \multicolumn{3}{c}{\textbf{Project Group 16}} \\
+        \midrule
+        Student Name & Roll No. & CMS ID \\
+        \midrule
+        Khizer & 41 & Group Member \\
+        Muhammad Idrees & 42 & 511495 \\
+        \bottomrule
+    \end{tabular}\\[1.05cm]
+
+    \fcolorbox{BorderGray}{SoftBg}{%
+        \begin{minipage}{0.92\linewidth}
+            \vspace{4pt}
+            \centering
+            \footnotesize\color{NustNavy}
+            \textbf{Verified Project Highlights:}
+            8,279,115 Clean Silver Rows $\cdot$
+            2.46$\times$ Snappy Parquet Compression (456.2 $\rightarrow$ 185.48~MB) $\cdot$
+            8.96$\times$ Query Speedup (19.69 $\rightarrow$ 2.20~s) $\cdot$
+            80.29\% Subject-Independent Accuracy (Logistic Regression) $\cdot$
+            +19.80\% Data-Leakage Proof $\cdot$
+            44.3 Windows/s Spark Structured Streaming $\cdot$
+            Live HTTPS FastAPI + Docker Web App
+            \vspace{4pt}
+        \end{minipage}
+    }
+
+    \vfill
+    {\normalsize\bfseries Fall 2026}
+\end{titlepage}
+
+% =========================================================================
+% PAGE 2: ABSTRACT + TABLE OF CONTENTS
+% =========================================================================
+\begin{abstract}
+\noindent
+Smartphone-based Human Activity Recognition (HAR) from triaxial accelerometer and gyroscope sensors underpins modern healthcare monitoring, rehabilitation, and fitness analytics. Yet deploying reliable mobile HAR at scale faces three persistent technical bottlenecks: (1) high I/O overhead when ingesting millions of raw delimited sensor records, (2) severe sensitivity to arbitrary smartphone pocket flips and hand-held screen viewing tilts, and (3) methodological evaluation inflation caused by randomly splitting overlapping time windows from the same individuals.
+
+In this CS-404 Big Data Analytics project, we design, benchmark, and deploy an end-to-end mobile HAR pipeline on the \textbf{WISDM (2019) Smartphone Dataset} (51 subjects, 102 raw sensor files, 456.2~MB, 8,279,115 clean rows at 20~Hz) across five core physical activities: \textit{Walking}, \textit{Jogging}, \textit{Stairs}, \textit{Sitting}, and \textit{Standing}. Using an \textbf{Apache Spark Medallion Lakehouse} (Bronze $\rightarrow$ Silver Snappy Parquet $\rightarrow$ Gold DSP Pandas UDF), we achieve a \textbf{2.46$\times$ storage reduction}, an \textbf{8.96$\times$ analytical query speedup}, and \textbf{44.3 windows/s} Spark Structured Streaming throughput. Our Gold layer computes \textbf{72 orientation-invariant features} (36 accelerometer + 36 gyroscope) combining 3rd-order 0.5~Hz Butterworth gravity separation, gravity-aligned vertical/horizontal motion projection, 3D jerk, and multi-band FFT spectral energy. Evaluated under a strict \textbf{subject-independent split} (40 training / 11 unseen test subjects; 4,672 windows), Spark MLlib Logistic Regression achieves \textbf{80.29\% accuracy} and \textbf{79.53\% weighted F1}, outperforming Random Forest (76.13\%) and MLP (66.89\%). Controlled experiments confirm +2.17\% to +2.57\% multimodal sensor fusion gains and empirically expose a \textbf{+19.80 percentage point data-leakage illusion} under naive random window splitting (96.73\% vs.\ 76.93\%). Finally, we deploy the bit-exact DSP pipeline and trained model in a Dockerized \textbf{FastAPI + 4-tab responsive web application} supporting live mobile \texttt{DeviceMotionEvent}/W3C Sensor API inference over HTTPS, 3D gravity alignment for hand-held viewing, and batch smartphone CSV inference.
+\end{abstract}
+
+\vspace{4pt}
+\tableofcontents
+\newpage
+
+% =========================================================================
+% SECTION 1: INTRODUCTION
+% =========================================================================
+\section{Introduction}
+Ubiquitous smartphones integrate calibrated MEMS triaxial accelerometers and gyroscopes capable of continuously sampling human kinematics at 20--100~Hz. Converting raw inertial streams into real-time activity classifications (\textit{Walking}, \textit{Jogging}, \textit{Stairs}, \textit{Sitting}, \textit{Standing}) enables remote elder care, fall-risk assessment, and context-aware mobile systems. However, bridging Big Data research and live smartphone deployment requires addressing three intertwined challenges:
+\begin{enumerate}
+    \item \textbf{Scalable Sensor Lakehouse Ingestion:} Repeatedly scanning hundreds of megabytes of raw delimited text files creates severe disk and CPU bottlenecks during iterative analytics and window feature extraction.
+    \item \textbf{Device Orientation \& Placement Robustness:} Classifiers trained on raw signed sensor axes $(x,y,z)$ degrade sharply when users carry phones upside-down, rotated 180$^\circ$ in a pocket, or tilted $35^\circ$--$80^\circ$ in-hand while viewing the screen.
+    \item \textbf{Methodological Rigor (Subject-Independent Validation):} Randomly partitioning overlapping 5-second windows distributes near-identical gait fragments from the same person into both train and test sets, yielding artificially inflated $>$95\% accuracy that collapses on unseen users~\cite{hammerla2015,dehghani2019}.
+\end{enumerate}
+
+This work resolves all three challenges within a unified Big Data and production software engineering stack: an Apache Spark Medallion Lakehouse, a mathematically verified 72-feature orientation-invariant DSP pipeline, strict subject-independent evaluation, and a Dockerized FastAPI web application tested live on real smartphones.
+
+% =========================================================================
+% SECTION 2: RELATED WORK & RESEARCH CONTEXT
+% =========================================================================
+\section{Related Work \& Research Context}
+\textbf{Smartphone Inertial HAR \& Sensor Fusion:} Early smartphone HAR benchmarks such as UCI-HAR~\cite{anguita2013har} established the effectiveness of 3rd-order low-pass Butterworth filtering ($\approx$0.3--0.5~Hz) to separate gravitational posture from dynamic body motion, combined with 3D jerk, Signal Magnitude Area (SMA), and FFT frequency-domain features. Shoaib et al.~\cite{shoaib2014fusion} systematically analyzed smartphone accelerometer and gyroscope fusion across body placements, showing that combining linear acceleration with angular velocity improves discrimination of rotational locomotion (e.g., stair climbing vs.\ level walking). Weiss et al.~\cite{weiss2019wisdm} subsequently released the \textbf{WISDM (2019)} smartphone and smartwatch corpus (51 subjects, 18 activities, 20~Hz), highlighting both activity recognition and behavioral gait biometrics.
+
+\textbf{Orientation Invariance:} Because WISDM subjects naturally introduce pocket tilt and 180$^\circ$ screen-facing variations, raw coordinate features overfit sensor placement. Prior studies mitigate this via Euclidean magnitude norms, sorted axis dispersions, and gravity-aligned vertical/horizontal projections so vertical lift and horizontal cadence remain invariant to device flips~\cite{anguita2013har,shoaib2014fusion}.
+
+\textbf{Window-Split Data Leakage:} Hammerla and Pl\"otz~\cite{hammerla2015} proved that standard random $k$-fold cross-validation over autocorrelated or overlapping sensor windows introduces severe pairwise-similarity leakage. Extending this analysis quantitatively across inertial HAR benchmarks, Dehghani et al.~\cite{dehghani2019} demonstrated that accuracy boosts attributed to overlapping sliding windows vanish under strict subject-independent cross-validation. Our empirical leakage study directly reproduces and quantifies this phenomenon on WISDM 2019 (+19.80\% artificial inflation).
+
+\textbf{Big Data Lakehouse Processing:} Apache Spark~\cite{zaharia2016spark} and the Medallion Lakehouse architecture~\cite{armbrust2021lakehouse} organize raw sensor feeds into Bronze (raw), Silver (cleaned columnar Snappy Parquet), and Gold (ML-ready feature tables), enabling columnar pruning, vectorized Pandas UDFs, distributed MLlib training, and Structured Streaming on a single unified engine.
+
+% =========================================================================
+% SECTION 3: DATASET & SYSTEM ARCHITECTURE
+% =========================================================================
+\section{Dataset \& System Architecture}
+We process the smartphone subset of the UCI \textbf{WISDM (2019)} dataset~\cite{weiss2019wisdm}: \textbf{102 raw text files} (51 accelerometer + 51 gyroscope, \textbf{456.2~MB} uncompressed) sampled at \textbf{20~Hz} across \textbf{51 subjects} (IDs 1600--1650). Filtering to the five core activities (\textit{Walking} [A], \textit{Jogging} [B], \textit{Stairs} [C], \textit{Sitting} [D], \textit{Standing} [E]) produces \textbf{8,279,115 clean Silver records} with \textbf{0 quarantined rows}.
+
+Figure~\ref{fig:architecture} depicts our dual-plane system architecture. The offline \textbf{Apache Spark (PySpark 3.5) Medallion Lakehouse} performs schema-enforced Bronze ingestion, Snappy Parquet Silver persistence, distributed Gold DSP via \texttt{applyInPandas()}, Spark MLlib model selection, and Structured Streaming benchmarking, exporting \texttt{phone\_har\_model.joblib} and \texttt{metrics\_summary.json}. The online deployment plane runs a zero-Java \textbf{FastAPI} microservice inside Docker (port~7860), sharing the verbatim Python DSP module (\texttt{backend/features.py}) to serve $\sim$5--12~ms live predictions to mobile browsers over HTTPS.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{fig1_system_architecture.png}
+    \caption{End-to-End System Architecture connecting the offline Apache Spark Medallion Lakehouse with the online FastAPI + Docker smartphone web application.}
+    \label{fig:architecture}
+\end{figure}
+
+% =========================================================================
+% SECTION 4: ORIENTATION-INVARIANT DSP PIPELINE
+% =========================================================================
+\section{Orientation-Invariant 72-Feature DSP Pipeline}
+Continuous 20~Hz streams are segmented into 5.0-second windows ($N=100$ samples) with 50\% overlap (stride $50$ samples = 2.5~s). In Spark, \texttt{groupBy("subject\_id","sensor","activity\_code","activity\_name").applyInPandas()} computes \texttt{compute\_36\_orientation\_invariant\_features()} on each sensor stream and inner-joins accelerometer and gyroscope windows into \textbf{72 fused features}:
+
+\begin{enumerate}
+    \item \textbf{0.5~Hz Zero-Phase Butterworth Gravity Separation:} A 3rd-order low-pass Butterworth filter (\texttt{scipy.signal.butter} + \texttt{filtfilt}, cutoff $f_c = 0.5\text{~Hz}$, Nyquist $10\text{~Hz}$) decomposes each axis into gravitational ($\mathbf{g}$) and dynamic body motion ($\mathbf{b} = \mathbf{a} - \mathbf{g}$) components.
+    \item \textbf{Flip-Safe Means, Sorted Gravity \& Tilt Angle (7 features):} Absolute axis means $|\bar{x}|, |\bar{y}|, |\bar{z}|$, descending sorted absolute mean gravity $(g_{\max}, g_{\text{mid}}, g_{\min}) = \text{sort}_{\downarrow}(|\bar{\mathbf{g}}|)$, and tilt angle from vertical:
+    \begin{equation}
+        \theta_{\text{tilt}} = \frac{180^\circ}{\pi}\arccos\!\left(\mathrm{clip}\!\left(\frac{g_{\max}}{\|\bar{\mathbf{g}}\|_2},\, 0,\, 1\right)\right), \qquad \hat{\mathbf{g}} = \frac{\bar{\mathbf{g}}}{\|\bar{\mathbf{g}}\|_2}.
+    \end{equation}
+    \item \textbf{Rotation-Invariant Spreads \& 3D Magnitude Energy (13 features):} Sorted axis standard deviations $(\sigma_{\max}, \sigma_{\text{mid}}, \sigma_{\min})$, raw 3D magnitude $m_t = \|\mathbf{a}_t\|_2$ stats (mean, std, min, max, IQR), Signal Magnitude Area $\text{SMA} = \frac{1}{N}\sum_{t=1}^{N}(|x_t|+|y_t|+|z_t|)$, and body magnitude $\|\mathbf{b}_t\|_2$ stats (mean, std, max, IQR).
+    \item \textbf{Gravity-Aligned Vertical vs.\ Horizontal Projection (7 features):} Projecting dynamic body motion onto $\hat{\mathbf{g}}$ decouples vertical lift (\textit{Stairs}, \textit{Jogging}) from horizontal swing (\textit{Walking}) independently of phone orientation:
+    \begin{equation}
+        b_{\parallel,t} = \mathbf{b}_t \cdot \hat{\mathbf{g}}, \qquad b_{\perp,t} = \|\mathbf{b}_t - b_{\parallel,t}\hat{\mathbf{g}}\|_2, \qquad r_{v/h} = \frac{\text{std}(b_{\parallel})}{\text{std}(b_{\perp}) + 10^{-6}}.
+    \end{equation}
+    Features extracted: $\text{mean}(|b_{\parallel}|)$, $\text{std}(b_{\parallel})$, $\text{IQR}(|b_{\parallel}|)$, $\max(|b_{\parallel}|)$, $\text{mean}(b_{\perp})$, $\text{std}(b_{\perp})$, and $r_{v/h}$.
+    \item \textbf{3D Jerk Magnitude \& Zero-Crossing Rate (4 features):} Jerk magnitude $J_t = \|\Delta \mathbf{b}_t / \Delta t\|_2$ ($\Delta t = 0.05\text{~s}$; mean, std, max) paired with the zero-crossing rate of mean-centered body magnitude $\tilde{m}_t = \|\mathbf{b}_t\|_2 - \overline{\|\mathbf{b}\|}_2$.
+    \item \textbf{Multi-Band FFT Spectral Features (5 features):} From $P_k = |\text{rFFT}(\tilde{m})_k|^2$, we integrate normalized power across Low ($[0.5, 1.5)$~Hz), Mid ($[1.5, 3.0)$~Hz), and High ($\ge 3.0$~Hz) bands via $E_{\text{band}} = \frac{1}{N}\sum_{k \in \text{band}} P_k$, dominant frequency $f_{\text{dom}}$, and Shannon spectral entropy $H = -\sum_k \hat{P}_k \log_2 \hat{P}_k$.
+\end{enumerate}
+
+\textbf{180$^\circ$ Flip Invariance \& Real-Phone Hand-Held Alignment:} Negating any axis pair (physical 180$^\circ$ flip) leaves all 72 features bit-exact invariant (verified max diff $= 0.000 \times 10^0 \ll 10^{-9}$). Additionally, because WISDM was collected upright in a front pants pocket ($Y \approx \pm 9.8$), holding a phone tilted $35^\circ$--$80^\circ$ while looking at the screen shifts gravity onto $Z$ and causes unadapted models to misclassify walking as \textit{Sitting}. Our FastAPI \texttt{auto}/\texttt{handheld} placement adapter detects dynamic motion ($\overline{\|\mathbf{b}\|}_2 \ge 0.65\text{~m/s}^2$), auto-scales $g$-unit browsers ($\times 9.80665$), and applies a rigid 3D Rodrigues rotation mapping $\hat{\mathbf{g}} \mapsto (0,-1,0)^\top$, while leaving stationary windows unrotated so \textit{Sitting} and \textit{Standing} remain accurately distinguished.
+
+% =========================================================================
+% SECTION 5: BIG DATA BENCHMARKS
+% =========================================================================
+\section{Big Data Engineering Benchmarks}
+All PySpark lakehouse and streaming benchmarks were measured directly during notebook execution and serialized to \texttt{artifacts/metrics\_summary.json} (Table~\ref{tab:benchmarks} and Figure~\ref{fig:benchmarks}). Migrating raw delimited logs to Snappy-compressed Parquet shrinks storage by \textbf{59.3\%} (2.46$\times$) and accelerates analytical aggregation across 8.28~million rows by \textbf{8.96$\times$} via predicate pushdown and columnar projection. Spark Structured Streaming processes 200 live micro-batch windows in 4.51~s (\textbf{44.3 windows/s}), supporting over 110 concurrent 2.5~s-stride smartphone users on a single local executor.
+
+\begin{table}[H]
+    \centering
+    \caption{Verified Apache Spark Medallion Lakehouse and Structured Streaming Benchmarks.}
+    \label{tab:benchmarks}
+    \footnotesize
+    \begin{tabular}{@{}l r l@{}}
+        \toprule
+        \textbf{Pipeline Stage / Benchmark} & \textbf{Verified Result} & \textbf{Engineering Significance} \\
+        \midrule
+        Bronze Raw TXT Footprint & 456.20~MB & 102 raw smartphone sensor text files (51 subjects) \\
+        Silver Parquet Footprint (Snappy) & 185.48~MB & \textbf{2.46$\times$ storage compression} (-59.3\% disk) \\
+        Clean Silver Sensor Rows & 8,279,115 rows & 0 quarantined / malformed records \\
+        Raw TXT Analytical Query Time & 19.69~s & Full text scan + string parsing overhead \\
+        Silver Parquet Analytical Query Time & 2.20~s & \textbf{8.96$\times$ speedup} via columnar pruning \\
+        Gold 72-Feature DSP Runtime & 137.20~s & Distributed Butterworth + FFT Pandas UDF \\
+        Spark Structured Streaming Throughput & \textbf{44.3 windows/s} & 200 live micro-batch windows in 4.51~s \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{fig2_bigdata_benchmarks.png}
+    \caption{Raw TXT vs.\ Silver Snappy Parquet disk footprint (2.46$\times$ smaller) and analytical query latency across 8.28M rows (8.96$\times$ faster).}
+    \label{fig:benchmarks}
+\end{figure}
+
+% =========================================================================
+% SECTION 6: ML EVALUATION, ABLATION & DATA LEAKAGE PROOF
+% =========================================================================
+\section{Machine Learning Evaluation, Ablation \& Data Leakage Proof}
+
+\subsection{Subject-Independent Spark MLlib Model Comparison}
+Following~\cite{hammerla2015,dehghani2019}, we enforce a strict \textbf{subject-independent split}: \textbf{40 training subjects} (IDs 1600--1639) and \textbf{11 unseen test subjects} (IDs 1640--1650; \textbf{4,672} fused test windows). Table~\ref{tab:models} compares three Spark MLlib pipelines (\texttt{StringIndexer} $\rightarrow$ \texttt{VectorAssembler} $\rightarrow$ \texttt{StandardScaler} $\rightarrow$ Classifier). Regularized \textbf{Logistic Regression} attains the highest accuracy (\textbf{80.29\%}) and weighted F1 (\textbf{79.53\%}) while training \textbf{5.6$\times$ faster} than Random Forest (20.6~s vs.\ 115.8~s). Because our 72 DSP features explicitly encode nonlinear biomechanical structure, a regularized linear boundary generalizes strongly to unseen gaits without overfitting subject-specific artifacts.
+
+\begin{table}[H]
+    \centering
+    \caption{Apache Spark MLlib Subject-Independent Model Comparison (72 Fused Features).}
+    \label{tab:models}
+    \footnotesize
+    \begin{tabular}{@{}l r r r@{}}
+        \toprule
+        \textbf{Spark MLlib Model} & \textbf{Test Accuracy (\%)} & \textbf{Weighted F1 (\%)} & \textbf{Train + Eval Time (s)} \\
+        \midrule
+        \rowcolor{SoftBg}
+        \textbf{Logistic Regression (Best)} & \textbf{80.29\%} & \textbf{79.53\%} & \textbf{20.6~s} \\
+        Random Forest (150 trees) & 76.13\% & 74.58\% & 115.8~s \\
+        Multilayer Perceptron (MLP) & 66.89\% & 65.62\% & 48.4~s \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Per-Class Classification Report \& Confusion Matrix Analysis}
+Table~\ref{tab:perclass} and Figures~\ref{fig:cm}--\ref{fig:models} detail per-class results on the 4,672 unseen test windows. \textit{Jogging} achieves \textbf{93.75\% F1} (922/952 correct) thanks to high vertical impact energy and elevated mid/high-band FFT power. \textit{Sitting} (84.29\% F1) and \textit{Standing} (80.44\% F1) separate well on gravity orientation, with residual Standing$\rightarrow$Sitting confusion (211 windows) attributable to tilted loose-pocket posture. The primary dynamic error lies between \textit{Walking} and \textit{Stairs} (362 Walking windows predicted as Stairs), reflecting shared 1.3--2.0~Hz step periodicity across diverse unseen gaits.
+
+\begin{table}[H]
+    \centering
+    \caption{Per-Class Classification Report --- Best Spark Model (Logistic Regression, 4,672 Windows).}
+    \label{tab:perclass}
+    \footnotesize
+    \begin{tabular}{@{}l r r r r@{}}
+        \toprule
+        \textbf{Activity} & \textbf{Precision (\%)} & \textbf{Recall (\%)} & \textbf{F1-Score (\%)} & \textbf{Test Windows} \\
+        \midrule
+        Jogging  & 90.84\% & 96.85\% & \textbf{93.75\%} & 952 \\
+        Sitting  & 79.57\% & 89.60\% & \textbf{84.29\%} & 952 \\
+        Standing & 84.85\% & 76.47\% & 80.44\% & 952 \\
+        Stairs   & 65.65\% & 90.05\% & 75.94\% & 864 \\
+        Walking  & 86.72\% & 49.37\% & 62.92\% & 952 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.58\textwidth]{fig3_confusion_matrix.png}
+    \caption{Subject-Independent 5$\times$5 Confusion Matrix across 4,672 unseen test windows (counts and row-normalized recall \%).}
+    \label{fig:cm}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig4_model_and_per_class.png}
+    \caption{Spark MLlib model comparison (left) and per-class Precision, Recall, and F1-Score breakdown for Logistic Regression (right).}
+    \label{fig:models}
+\end{figure}
+
+\subsection{Sensor Fusion Ablation \& Empirical Data Leakage Proof}
+Table~\ref{tab:ablation} and Figure~\ref{fig:ablation} validate two key hypotheses aligned with HAR literature:
+\begin{enumerate}
+    \item \textbf{Multimodal Sensor Fusion:} Fusing Accelerometer + Gyroscope (72 features) increases unseen-subject accuracy to \textbf{76.93\%} (+2.17\% over Accel-only and +2.57\% over Gyro-only), confirming Shoaib et al.'s~\cite{shoaib2014fusion} finding that angular velocity complements linear acceleration.
+    \item \textbf{Data Leakage Proof:} Evaluating the identical 72-feature classifier under a naive random 80/20 window split produces \textbf{96.73\%} accuracy versus \textbf{76.93\%} under subject-independent evaluation --- exposing a \textbf{+19.80 percentage point artificial inflation} that empirically confirms Hammerla \& Pl\"otz~\cite{hammerla2015} and Dehghani et al.~\cite{dehghani2019}.
+\end{enumerate}
+
+\begin{table}[H]
+    \centering
+    \caption{Sensor Fusion Ablation and Naive Random vs.\ Subject-Independent Data Leakage Proof.}
+    \label{tab:ablation}
+    \footnotesize
+    \begin{tabular}{@{}l r r r@{}}
+        \toprule
+        \textbf{Experiment / Configuration} & \textbf{Features} & \textbf{Accuracy (\%)} & \textbf{Weighted F1 (\%)} \\
+        \midrule
+        Accelerometer Only (Subject-Independent) & 36 & 74.76\% & 73.56\% \\
+        Gyroscope Only (Subject-Independent) & 36 & 74.36\% & 73.63\% \\
+        \textbf{Accel + Gyro Fused (Subject-Independent)} & \textbf{72} & \textbf{76.93\%} & \textbf{75.73\%} \\
+        \midrule
+        Naive Random Split (Data Leakage) & 72 & \textcolor{AlertRose}{\textbf{96.73\%}} & --- \\
+        \textbf{Measured Data-Leakage Inflation Gap} & --- & \textcolor{AlertRose}{\textbf{+19.80\%}} & --- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.93\textwidth]{fig5_ablation_and_leakage.png}
+    \caption{Sensor fusion ablation study (left) and empirical proof of +19.80\% accuracy inflation under naive random window splitting (right).}
+    \label{fig:ablation}
+\end{figure}
+
+% =========================================================================
+% SECTION 7: REAL-TIME WEB APPLICATION & DEPLOYMENT
+% =========================================================================
+\section{Real-Time Web Application \& Smartphone Deployment}
+We packaged the trained model and exact DSP module into a containerized \textbf{FastAPI}~\cite{fastapi} backend (\texttt{backend/app.py}) and responsive 4-tab web UI (\texttt{frontend/index.html}, Tailwind CSS + Chart.js) via \texttt{Dockerfile} (port~7860, non-root UID~1000, pinned \texttt{scikit-learn==1.6.1}) for free HTTPS deployment on \textbf{Hugging Face Spaces}. HTTPS is mandatory on iOS Safari and Android Chrome to unlock live motion sensors. The browser client implements iOS~13+ \texttt{DeviceMotionEvent.requestPermission()}, Screen Wake Lock, W3C \texttt{Accelerometer}/\texttt{Gyroscope} APIs, and a 4-tier gyroscope fallback (\texttt{Gyroscope} API $\rightarrow$ \texttt{rotationRate} converted $\text{deg/s} \rightarrow \text{rad/s}$ $\rightarrow$ \texttt{deviceorientation} $d\theta/dt$ $\rightarrow$ accelerometer tilt-rate derivative). Table~\ref{tab:api} and Figures~\ref{fig:ui_pair1}--\ref{fig:ui_pair2} document the live endpoints and interface.
+
+\begin{table}[H]
+    \centering
+    \caption{FastAPI REST Endpoints Serving Live Inference, Batch CSVs, and Dynamic Benchmarks.}
+    \label{tab:api}
+    \footnotesize
+    \begin{tabular}{@{}l l l@{}}
+        \toprule
+        \textbf{Method} & \textbf{Endpoint} & \textbf{Function} \\
+        \midrule
+        \texttt{GET}  & \texttt{/} & Serves the 4-tab smartphone \& desktop web application \\
+        \texttt{GET}  & \texttt{/api/health} & Reports model status, 72 features, 5 classes, and 20~Hz window params \\
+        \texttt{GET}  & \texttt{/api/metrics} & Serves \texttt{artifacts/metrics\_summary.json} live (zero hardcoded UI metrics) \\
+        \texttt{POST} & \texttt{/api/predict} & Classifies $\ge 100$-sample 20~Hz JSON windows ($\sim$5--12~ms; \texttt{placement\_mode}) \\
+        \texttt{POST} & \texttt{/api/predict-csv} & Parses dual Accel/Gyro CSVs (Sensor Logger/Phyphox/WISDM), auto-resamples $>$28~Hz \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{ui_tab1_live.png}
+        \caption{Tab 1 --- Live Phone Sensor Demo (20~Hz waveforms, Hold Mode, Desktop Simulator, 180$^\circ$ flip toggle, live \textit{Walking} 96.4\% in 6.76~ms).}
+        \label{fig:ui1}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{ui_tab2_eval.png}
+        \caption{Tab 2 --- Evaluation \& Confusion Matrix (interactive Counts/Row~\% heatmap, per-class chart, and report loaded from \texttt{/api/metrics}).}
+        \label{fig:ui2}
+    \end{subfigure}
+    \caption{Live screenshots of Tabs 1 and 2 running on our FastAPI server (\texttt{http://127.0.0.1:7860}).}
+    \label{fig:ui_pair1}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{ui_tab3_bench.png}
+        \caption{Tab 3 --- Big Data Benchmarks \& Leakage Proof (TXT vs.\ Parquet, sensor ablation, streaming throughput, and +19.80\% leakage gap).}
+        \label{fig:ui3}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{ui_tab4_csv.png}
+        \caption{Tab 4 --- Upload Phone CSV (drag-and-drop \texttt{Accelerometer.csv} + \texttt{Gyroscope.csv}, auto-resampling, and sample CSV verifier).}
+        \label{fig:ui4}
+    \end{subfigure}
+    \caption{Live screenshots of Tabs 3 and 4 demonstrating dynamic benchmarks and batch CSV inference.}
+    \label{fig:ui_pair2}
+\end{figure}
+
+% =========================================================================
+% SECTION 8 & 9: VERIFICATION, CONCLUSION & REFERENCES
+% =========================================================================
+\section{Automated Multi-Role Verification \& Quality Assurance}
+An independent 3-role audit (Math \& Parity Reviewer, API \& Runtime Tester, and Frontend \& Deployment Auditor) verified every component prior to delivery:
+\begin{itemize}
+    \item \textbf{Bit-Exact Notebook Parity:} Numerical comparison of \texttt{backend/features.py} against Cell~10 of the PySpark notebook across 62 windows (2,232 feature values) confirmed \textbf{max absolute diff $= 0.000 \times 10^0$} and exact 72-column alignment with \texttt{phone\_har\_model.joblib}.
+    \item \textbf{180$^\circ$ Flip Invariance \& Numerical Robustness:} Across 232 windows $\times$ 4 physical sign flips (928 checks), max feature diff was \textbf{$0.000 \times 10^0 \ll 10^{-9}$}, with \textbf{0 NaNs/Infs} across constant, zero, tiny ($10^{-12}$), and high-amplitude stress cases.
+    \item \textbf{Automated Test Suite:} All \textbf{10/10 \texttt{pytest} tests pass}, verifying HTTP~200 live inference, probability sums $= 1.0$, HTTP~422 short-buffer rejection, 20~Hz/100~Hz/Phyphox CSV uploads, and 45$^\circ$ hand-held tilt + $g$-unit adaptation.
+\end{itemize}
+
+\section{Conclusion, Limitations \& Future Work}
+We delivered an end-to-end Big Data and real-time smartphone HAR system grounded in verifiable engineering metrics. Our PySpark Medallion Lakehouse compressed 456.2~MB into 185.48~MB Snappy Parquet (2.46$\times$), sped up queries by 8.96$\times$ across 8.28~million clean rows, and sustained 44.3~windows/s streaming throughput. Our 72-feature orientation-invariant DSP pipeline achieved 80.29\% subject-independent accuracy with Spark MLlib Logistic Regression, empirically exposed a +19.80\% random-split leakage trap, and deployed cleanly into a Dockerized FastAPI web application capable of $\sim$5--12~ms live smartphone inference.
+
+\textbf{Limitations \& Future Work:} Walking vs.\ Stairs overlap on unseen subjects remains the primary accuracy ceiling for linear models on 5-second windows, and budget phones without hardware gyroscopes rely on orientation/tilt derivatives. Future iterations will incorporate WISDM's smartwatch+smartphone dual-device fusion across all 18 activities, lightweight 1D-CNN/ONNX sequence models, and Kafka-backed Spark Structured Streaming persistence.
+
+\begin{thebibliography}{7}
+\footnotesize
+\bibitem{weiss2019wisdm}
+G.~M. Weiss, K.~Yoneda, and T.~Hayajneh, ``Smartphone and Smartwatch-Based Biometrics Using Activities of Daily Living,'' \textit{IEEE Access}, vol.~7, pp.~133190--133202, 2019. UCI ML Repository ID~507.
+\bibitem{hammerla2015}
+N.~Y. Hammerla and T.~Pl\"otz, ``Let's (not) Stick Together: Pairwise Similarity Biases Cross-Validation in Activity Recognition,'' in \textit{Proc.\ ACM Int.\ Joint Conf.\ Pervasive and Ubiquitous Computing (UbiComp)}, pp.~1041--1051, 2015.
+\bibitem{dehghani2019}
+A.~Dehghani, O.~Sarbishei, T.~Glatard, and E.~Shihab, ``A Quantitative Comparison of Overlapping and Non-Overlapping Sliding Windows for Human Activity Recognition Using Inertial Sensors,'' \textit{Sensors}, vol.~19, no.~22, art.~5026, 2019.
+\bibitem{anguita2013har}
+D.~Anguita, A.~Ghio, L.~Oneto, X.~Parra, and J.~L. Reyes-Ortiz, ``A Public Domain Dataset for Human Activity Recognition Using Smartphones,'' in \textit{Proc.\ European Symp.\ Artificial Neural Networks (ESANN)}, 2013.
+\bibitem{shoaib2014fusion}
+M.~Shoaib, S.~Bosch, O.~D. Incel, H.~Scholten, and P.~J.~M. Havinga, ``Fusion of Smartphone Motion Sensors for Physical Activity Recognition,'' \textit{Sensors}, vol.~14, no.~6, pp.~10146--10176, 2014.
+\bibitem{zaharia2016spark}
+M.~Zaharia et al., ``Apache Spark: A Unified Engine for Big Data Processing,'' \textit{Commun.\ ACM}, vol.~59, no.~11, pp.~56--65, 2016.
+\bibitem{armbrust2021lakehouse}
+M.~Armbrust, A.~Ghodsi, R.~Xin, and M.~Zaharia, ``Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics,'' in \textit{Proc.\ Conf.\ Innovative Data Systems Research (CIDR)}, 2021.
+\bibitem{fastapi}
+S.~Ram\'irez, ``FastAPI: High-Performance Web Framework for Building APIs with Python,'' \url{https://fastapi.tiangolo.com}, 2024.
+\end{thebibliography}
+
+\end{document}

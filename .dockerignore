@@ -1,0 +1,13 @@
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.git/
+*.zip
+notebooks/
+tests/
+pytest.ini
+README.md
+VERIFICATION_REPORT.md
+report/
+report_overleaf.zip

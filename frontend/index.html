@@ -1,0 +1,1751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mobile HAR — WISDM 2019 &amp; Apache Spark | Group 16</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .tab-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+    }
+    .dropzone-active {
+      border-color: #2563eb !important;
+      background-color: #eff6ff !important;
+    }
+    .heatmap-cell {
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .heatmap-cell:hover {
+      transform: scale(1.04);
+      z-index: 10;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .live-dot { animation: pulseDot 1.4s ease-in-out infinite; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Header Banner -->
+  <header class="bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1.5">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-200 border border-blue-400/30">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+              Orientation-Invariant 72-Feature DSP
+            </span>
+            <span id="hdr-course" class="text-xs text-slate-300 font-medium">Loading course info...</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">
+            Mobile Human Activity Recognition <span class="text-blue-400">(WISDM 2019 &amp; Apache Spark)</span>
+          </h1>
+          <p id="hdr-group" class="text-xs sm:text-sm text-slate-300 mt-1">Loading project team...</p>
+        </div>
+
+        <!-- Live KPI Strip (populated dynamically from /api/metrics) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
+          <div class="bg-white/5 border border-white/10 rounded-xl px-3 py-2 backdrop-blur-sm">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Silver Rows</div>
+            <div id="kpi-rows" class="text-base sm:text-lg font-bold font-mono text-white">—</div>
+          </div>
+          <div class="bg-white/5 border border-white/10 rounded-xl px-3 py-2 backdrop-blur-sm">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Parquet Speedup</div>
+            <div id="kpi-speedup" class="text-base sm:text-lg font-bold font-mono text-emerald-300">—</div>
+          </div>
+          <div class="bg-white/5 border border-white/10 rounded-xl px-3 py-2 backdrop-blur-sm">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Best Spark Acc</div>
+            <div id="kpi-best-acc" class="text-base sm:text-lg font-bold font-mono text-blue-300">—</div>
+          </div>
+          <div class="bg-white/5 border border-white/10 rounded-xl px-3 py-2 backdrop-blur-sm">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Streaming</div>
+            <div id="kpi-stream" class="text-base sm:text-lg font-bold font-mono text-amber-300">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Dashboard sections">
+        <button class="tab-btn active px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 bg-white/10 text-slate-200 hover:bg-white/15" data-tab="tab-live" role="tab">
+          <span>📱</span> Live Phone Sensor Demo
+        </button>
+        <button class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 bg-white/10 text-slate-200 hover:bg-white/15" data-tab="tab-eval" role="tab">
+          <span>🎯</span> Evaluation &amp; Confusion Matrix
+        </button>
+        <button class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 bg-white/10 text-slate-200 hover:bg-white/15" data-tab="tab-bench" role="tab">
+          <span>⚡</span> Big Data Benchmarks &amp; Leakage Proof
+        </button>
+        <button class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 bg-white/10 text-slate-200 hover:bg-white/15" data-tab="tab-csv" role="tab">
+          <span>📂</span> Upload Phone CSV
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1">
+
+    <!-- Metrics Error Banner (hidden unless /api/metrics fails) -->
+    <div id="metrics-error" class="hidden mb-5 p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm"></div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: LIVE PHONE SENSOR DEMO                                       -->
+    <!-- =================================================================== -->
+    <section id="tab-live" class="tab-panel space-y-6">
+
+      <!-- HTTPS Notice for mobile browsers -->
+      <div id="https-warning" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-sm flex items-start gap-2.5">
+        <span class="text-lg leading-none">⚠️</span>
+        <div>
+          <strong>Insecure HTTP origin detected:</strong> Mobile browsers (iOS Safari &amp; Chrome Android) require <strong>HTTPS</strong> to grant access to <code>DeviceMotionEvent</code> sensors. Deploy via the included Dockerfile on Hugging Face Spaces (free HTTPS) or use <strong>Simulate Activity</strong> mode below on desktop.
+        </div>
+      </div>
+
+      <!-- Controls Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Real-Time 20 Hz Smartphone Sensor Inference</h2>
+            <p class="text-sm text-slate-500 mt-0.5">
+              Captures 5-second windows (100 samples @ 20 Hz, 50% overlap) of Accelerometer (m/s²) + Gyroscope (rad/s) and extracts 72 orientation-invariant DSP + FFT features via <code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">POST /api/predict</code>.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="btn-start-phone" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
+              <span>📡</span> Start Phone Sensors (iOS / Android)
+            </button>
+            <button id="btn-stop-stream" disabled class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold transition">
+              Stop
+            </button>
+            <button id="btn-predict-now" disabled class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold transition">
+              Predict Now
+            </button>
+          </div>
+        </div>
+
+        <!-- Desktop Simulator Strip -->
+        <div class="mt-4 pt-4 border-t border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">Simulate Activity (Desktop):</span>
+            <button class="sim-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 transition" data-activity="Walking">🚶 Walking</button>
+            <button class="sim-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 transition" data-activity="Jogging">🏃 Jogging</button>
+            <button class="sim-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 transition" data-activity="Stairs">🪜 Stairs</button>
+            <button class="sim-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 transition" data-activity="Sitting">🪑 Sitting</button>
+            <button class="sim-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 transition" data-activity="Standing">🧍 Standing</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-1.5 rounded-lg">
+              <span>📍 Hold Mode:</span>
+              <select id="select-placement-mode" class="bg-transparent font-semibold text-blue-700 focus:outline-none cursor-pointer">
+                <option value="auto" selected>Auto (Hand + Pocket)</option>
+                <option value="handheld">Hand-Held (Looking at Screen)</option>
+                <option value="pocket">Pocket (Raw WISDM Frame)</option>
+              </select>
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-lg">
+              <input id="toggle-flip-180" type="checkbox" class="rounded text-indigo-600 focus:ring-indigo-500" />
+              <span>🔄 Flip Phone 180°</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Buffer Progress & Status -->
+        <div class="mt-4 bg-slate-50 rounded-xl p-3 border border-slate-200/80 space-y-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-xs font-medium text-slate-700">
+              <span id="stream-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+              <span id="stream-status-text">Idle — tap "Start Phone Sensors" on mobile or pick a simulated activity above.</span>
+            </div>
+            <div class="flex items-center gap-3 min-w-[230px]">
+              <div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div id="buffer-progress-bar" class="h-full bg-blue-600 transition-all duration-100" style="width: 0%"></div>
+              </div>
+              <span id="buffer-count-label" class="text-xs font-mono font-semibold text-slate-600 whitespace-nowrap">0 / 100</span>
+            </div>
+          </div>
+          <div id="sensor-telemetry" class="hidden pt-2 border-t border-slate-200/70 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-slate-600">
+            <span id="tel-acc-mag">|Acc|: — m/s²</span>
+            <span id="tel-motion">Motion: — m/s²</span>
+            <span id="tel-gyr-mag">|Gyro|: — rad/s</span>
+            <span id="tel-rate">Sensor Rate: — Hz</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prediction + Waveforms Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Prediction Card -->
+        <div class="lg:col-span-4 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Live Prediction</span>
+              <span id="pred-latency" class="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">— ms</span>
+            </div>
+
+            <div id="pred-hero" class="rounded-xl p-5 bg-slate-50 border border-slate-200 text-center">
+              <div id="pred-emoji" class="text-4xl mb-1.5">⏳</div>
+              <div id="pred-label" class="text-2xl font-extrabold text-slate-800">Waiting for 5s window</div>
+              <div id="pred-conf" class="text-sm font-mono font-semibold text-slate-500 mt-1">Buffer 100 samples @ 20 Hz</div>
+            </div>
+
+            <!-- Class Probability Bars -->
+            <div class="mt-5">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Class Probabilities</h3>
+              <div id="prob-bars" class="space-y-2.5 text-sm">
+                <p class="text-xs text-slate-400">Probabilities will appear after the first 5-second window.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Prediction History -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Recent Windows (50% Overlap)</h3>
+              <span id="history-count" class="text-xs font-mono text-slate-400">0</span>
+            </div>
+            <div id="pred-history" class="space-y-1.5 max-h-48 overflow-y-auto text-xs">
+              <p class="text-slate-400">No predictions yet.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live 3-Axis Waveforms -->
+        <div class="lg:col-span-8 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-slate-800">Live Accelerometer (m/s²) — 5s Rolling Window</h3>
+                <span id="acc-source-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Idle</span>
+              </div>
+              <span id="live-acc-readout" class="text-xs font-mono text-slate-500">X: 0.00 | Y: 0.00 | Z: 0.00</span>
+            </div>
+            <div class="h-56">
+              <canvas id="chart-live-acc"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-slate-800">Live Gyroscope (rad/s) — 5s Rolling Window</h3>
+                <span id="gyro-source-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Idle</span>
+              </div>
+              <span id="live-gyr-readout" class="text-xs font-mono text-slate-500">X: 0.00 | Y: 0.00 | Z: 0.00</span>
+            </div>
+            <div class="h-56">
+              <canvas id="chart-live-gyr"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: EVALUATION & CONFUSION MATRIX                                -->
+    <!-- =================================================================== -->
+    <section id="tab-eval" class="tab-panel hidden space-y-6">
+
+      <!-- Confusion Matrix + Per-Class Chart -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div class="xl:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Subject-Independent Confusion Matrix</h2>
+              <p class="text-xs text-slate-500">Unseen test subjects (Subjects 1640–1650) — loaded from <code class="font-mono">/api/metrics</code></p>
+            </div>
+            <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-100 text-xs font-semibold">
+              <button id="cm-mode-counts" class="px-2.5 py-1 rounded-md bg-white shadow-sm text-slate-900">Counts</button>
+              <button id="cm-mode-pct" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">Row %</button>
+            </div>
+          </div>
+          <div id="cm-container" class="overflow-x-auto"></div>
+          <div class="mt-3 flex items-center justify-between text-[11px] text-slate-500">
+            <span>Rows = True Activity &nbsp;|&nbsp; Columns = Predicted Activity</span>
+            <span id="cm-total-windows" class="font-mono font-semibold"></span>
+          </div>
+        </div>
+
+        <div class="xl:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col">
+          <div class="mb-3">
+            <h2 class="text-base font-bold text-slate-900">Per-Class Precision, Recall &amp; F1-Score</h2>
+            <p class="text-xs text-slate-500">Best Spark MLlib model (<span id="eval-best-model-inline" class="font-semibold text-blue-700">—</span>) across 5 core smartphone activities</p>
+          </div>
+          <div class="h-64 flex-1">
+            <canvas id="chart-per-class"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Per-Class Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <h3 class="text-base font-bold text-slate-900 mb-3">Per-Class Classification Report</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                <th class="py-2.5 px-3">Activity</th>
+                <th class="py-2.5 px-3 text-right">Precision (%)</th>
+                <th class="py-2.5 px-3 text-right">Recall (%)</th>
+                <th class="py-2.5 px-3 text-right">F1-Score (%)</th>
+                <th class="py-2.5 px-3 text-right">Test Windows</th>
+                <th class="py-2.5 px-3 w-48">F1 Visual</th>
+              </tr>
+            </thead>
+            <tbody id="per-class-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Spark MLlib Model Comparison -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Apache Spark MLlib Model Comparison</h3>
+              <p class="text-xs text-slate-500">Subject-independent accuracy, weighted F1, and distributed training time</p>
+            </div>
+            <span id="best-spark-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Best: —</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                  <th class="py-2.5 px-3">Spark MLlib Model</th>
+                  <th class="py-2.5 px-3 text-right">Test Accuracy (%)</th>
+                  <th class="py-2.5 px-3 text-right">Weighted F1 (%)</th>
+                  <th class="py-2.5 px-3 text-right">Train + Eval Time (s)</th>
+                </tr>
+              </thead>
+              <tbody id="spark-models-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-base font-bold text-slate-900 mb-3">Accuracy vs. Weighted F1</h3>
+          <div class="h-56">
+            <canvas id="chart-spark-models"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: BIG DATA BENCHMARKS & LEAKAGE PROOF                          -->
+    <!-- =================================================================== -->
+    <section id="tab-bench" class="tab-panel hidden space-y-6">
+
+      <!-- Medallion Lakehouse Telemetry Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="text-xs font-semibold text-slate-500">Clean Silver Rows</div>
+          <div id="bench-rows" class="text-xl font-extrabold font-mono text-slate-900 mt-1">—</div>
+          <div id="bench-quarantine" class="text-xs text-emerald-700 font-medium mt-0.5">—</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="text-xs font-semibold text-slate-500">Storage Compression</div>
+          <div id="bench-comp" class="text-xl font-extrabold font-mono text-blue-700 mt-1">—</div>
+          <div id="bench-comp-sub" class="text-xs text-slate-500 mt-0.5">—</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="text-xs font-semibold text-slate-500">Parquet Query Speedup</div>
+          <div id="bench-speedup" class="text-xl font-extrabold font-mono text-emerald-700 mt-1">—</div>
+          <div id="bench-speedup-sub" class="text-xs text-slate-500 mt-0.5">—</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="text-xs font-semibold text-slate-500">Gold DSP Pipeline</div>
+          <div id="bench-gold-sec" class="text-xl font-extrabold font-mono text-indigo-700 mt-1">—</div>
+          <div class="text-xs text-slate-500 mt-0.5">72-feat PySpark Pandas UDF</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 col-span-2 lg:col-span-1">
+          <div class="text-xs font-semibold text-slate-500">Structured Streaming</div>
+          <div id="bench-stream-wps" class="text-xl font-extrabold font-mono text-amber-600 mt-1">—</div>
+          <div id="bench-stream-sub" class="text-xs text-slate-500 mt-0.5">—</div>
+        </div>
+      </div>
+
+      <!-- TXT vs Parquet Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Storage Footprint: Raw TXT vs. Silver Parquet</h3>
+              <p class="text-xs text-slate-500">Columnar Snappy Parquet compression on WISDM smartphone logs</p>
+            </div>
+            <span id="badge-compression" class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800">—</span>
+          </div>
+          <div class="h-60">
+            <canvas id="chart-storage"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Analytical Query Latency: Raw TXT vs. Parquet</h3>
+              <p class="text-xs text-slate-500">Partition pruning &amp; columnar projection benchmark in Apache Spark</p>
+            </div>
+            <span id="badge-speedup" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">—</span>
+          </div>
+          <div class="h-60">
+            <canvas id="chart-latency"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ablation + Leakage Proof -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-base font-bold text-slate-900">Sensor Fusion Ablation Study</h3>
+          <p class="text-xs text-slate-500 mb-3">Comparing single-sensor (36 features) vs. fused Accel + Gyro (72 features)</p>
+          <div class="h-60">
+            <canvas id="chart-ablation"></canvas>
+          </div>
+          <div class="mt-4 overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                  <th class="py-2 px-2">Configuration</th>
+                  <th class="py-2 px-2 text-right">Features</th>
+                  <th class="py-2 px-2 text-right">Accuracy (%)</th>
+                  <th class="py-2 px-2 text-right">Weighted F1 (%)</th>
+                </tr>
+              </thead>
+              <tbody id="ablation-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h3 class="text-base font-bold text-slate-900">Data Leakage Proof: Random vs. Subject-Independent Split</h3>
+            <span id="badge-leakage-gap" class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">—</span>
+          </div>
+          <p class="text-xs text-slate-500 mb-3">
+            Splitting overlapping windows randomly leaks each person's gait signature across train and test sets, artificially inflating accuracy.
+          </p>
+          <div class="h-60">
+            <canvas id="chart-leakage"></canvas>
+          </div>
+          <div id="leakage-callout" class="mt-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 leading-relaxed"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: UPLOAD PHONE CSV                                             -->
+    <!-- =================================================================== -->
+    <section id="tab-csv" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Batch Inference on Recorded Smartphone CSVs</h2>
+            <p class="text-sm text-slate-500 mt-0.5">
+              Upload synchronized <code>Accelerometer.csv</code> and <code>Gyroscope.csv</code> recordings (Sensor Logger, Phyphox, Physics Toolbox, or WISDM format with <code>x, y, z</code> columns).
+            </p>
+          </div>
+          <button id="btn-sample-csv" class="px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition shrink-0">
+            🧪 Test with Generated Sample CSVs
+          </button>
+        </div>
+
+        <!-- Dual Dropzones -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div id="drop-accel" class="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center cursor-pointer hover:border-blue-400 hover:bg-slate-50 transition">
+            <input id="input-accel" type="file" accept=".csv,text/csv" class="hidden" />
+            <div class="text-3xl mb-2">📈</div>
+            <div class="text-sm font-bold text-slate-800">Accelerometer.csv</div>
+            <div id="label-accel" class="text-xs text-slate-500 mt-1">Drag &amp; drop CSV here or click to browse (m/s²)</div>
+          </div>
+
+          <div id="drop-gyro" class="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center cursor-pointer hover:border-blue-400 hover:bg-slate-50 transition">
+            <input id="input-gyro" type="file" accept=".csv,text/csv" class="hidden" />
+            <div class="text-3xl mb-2">🧭</div>
+            <div class="text-sm font-bold text-slate-800">Gyroscope.csv</div>
+            <div id="label-gyro" class="text-xs text-slate-500 mt-1">Drag &amp; drop CSV here or click to browse (rad/s)</div>
+          </div>
+        </div>
+
+        <div class="mt-5 flex flex-wrap items-center justify-between gap-4">
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+            <input id="csv-resample" type="checkbox" checked class="rounded text-blue-600" />
+            <span>Auto-resample high-frequency phone recordings (&gt; 28 Hz) down to 20 Hz</span>
+          </label>
+          <button id="btn-run-csv" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-sm font-semibold shadow-sm transition">
+            Analyze CSV Recording
+          </button>
+        </div>
+
+        <div id="csv-error" class="hidden mt-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium"></div>
+      </div>
+
+      <!-- CSV Results Panel -->
+      <div id="csv-results" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Majority Vote Activity</div>
+            <div class="rounded-xl p-5 bg-blue-50 border border-blue-200 text-center">
+              <div id="csv-maj-emoji" class="text-4xl mb-1">—</div>
+              <div id="csv-maj-label" class="text-2xl font-extrabold text-blue-950">—</div>
+              <div id="csv-maj-conf" class="text-sm font-mono font-semibold text-blue-700 mt-1">—</div>
+            </div>
+            <div id="csv-meta-stats" class="mt-4 space-y-1.5 text-xs text-slate-600 font-mono"></div>
+          </div>
+
+          <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <h3 class="text-sm font-bold text-slate-900 mb-2">Window Vote Distribution</h3>
+            <div class="h-56">
+              <canvas id="chart-csv-dist"></canvas>
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <h3 class="text-sm font-bold text-slate-900 mb-2">Confidence Across Time Windows</h3>
+            <div class="h-56">
+              <canvas id="chart-csv-timeline"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-base font-bold text-slate-900 mb-3">Window-by-Window Predictions (5.0s Window, 2.5s Stride)</h3>
+          <div class="overflow-x-auto max-h-96 overflow-y-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="sticky top-0 bg-white">
+                <tr class="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                  <th class="py-2.5 px-3">Window</th>
+                  <th class="py-2.5 px-3">Time Range</th>
+                  <th class="py-2.5 px-3">Predicted Activity</th>
+                  <th class="py-2.5 px-3 text-right">Confidence</th>
+                  <th class="py-2.5 px-3">Top Probabilities</th>
+                </tr>
+              </thead>
+              <tbody id="csv-windows-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span id="footer-group">CS-404 Big Data Analytics — Group 16</span>
+      <span>WISDM (2019) Smartphone Dataset &middot; PySpark Medallion Lakehouse &middot; FastAPI + 72-Feature Orientation-Invariant DSP</span>
+    </div>
+  </footer>
+
+<script>
+// ============================================================================
+// Constants & Shared Activity Styling
+// ============================================================================
+const WINDOW_SIZE = 100;   // 5.0 seconds @ 20 Hz
+const STEP_SIZE = 50;      // 50% overlap (2.5s stride)
+const SAMPLE_MS = 50;      // 20 Hz
+const DEG_TO_RAD = Math.PI / 180.0;
+
+const ACTIVITY_STYLE = {
+  Walking:  { emoji: '🚶', badge: 'bg-blue-100 text-blue-800 border-blue-200',     bar: '#2563eb' },
+  Jogging:  { emoji: '🏃', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200', bar: '#059669' },
+  Stairs:   { emoji: '🪜', badge: 'bg-amber-100 text-amber-800 border-amber-200',  bar: '#d97706' },
+  Sitting:  { emoji: '🪑', badge: 'bg-violet-100 text-violet-800 border-violet-200', bar: '#7c3aed' },
+  Standing: { emoji: '🧍', badge: 'bg-cyan-100 text-cyan-800 border-cyan-200',     bar: '#0891b2' },
+};
+
+function actMeta(name) {
+  return ACTIVITY_STYLE[name] || { emoji: '⚡', badge: 'bg-slate-100 text-slate-800 border-slate-200', bar: '#475569' };
+}
+
+// ============================================================================
+// Tab Switching
+// ============================================================================
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const targetId = btn.dataset.tab;
+    document.querySelectorAll('.tab-panel').forEach(p => {
+      p.classList.toggle('hidden', p.id !== targetId);
+    });
+  });
+});
+
+// Show HTTPS warning on non-localhost insecure HTTP
+if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+  document.getElementById('https-warning').classList.remove('hidden');
+}
+
+// ============================================================================
+// TAB 1: LIVE PHONE SENSOR + DESKTOP SIMULATOR
+// ============================================================================
+let accBuffer = [];
+let gyrBuffer = [];
+let samplesSincePredict = 0;
+let activeMode = null; // 'phone' | 'sim' | null
+let simActivity = 'Walking';
+let simTick = 0;
+let samplerTimer = null;
+let noMotionTimer = null;
+let accSensor = null;
+let gyroSensor = null;
+let wakeLock = null;
+let accSource = 'none'; // 'w3c' | 'devicemotion' | 'sim' | 'none'
+let gyroSource = 'none'; // 'w3c' | 'devicemotion' | 'orientation' | 'accel_fallback' | 'sim' | 'none'
+let lastOrient = null;
+let lastAccAngles = null;
+let motionTicks = 0;
+let rateWindowCount = 0;
+let rateWindowStart = 0;
+let measuredHz = 0;
+let latestAcc = { x: 0, y: -9.81, z: 0 };
+let latestGyr = { x: 0, y: 0, z: 0 };
+let hasReceivedMotion = false;
+let predHistoryCount = 0;
+let predictInFlight = false;
+
+function randn() {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+}
+
+// Biomechanically calibrated 20 Hz signal generators (tested directly against phone_har_model.joblib)
+function generateSimulatedSample(activity, stepIdx) {
+  const t = stepIdx / 20.0;
+  let ax, ay, az, gx, gy, gz;
+
+  if (activity === 'Walking') {
+    ax = 2.0 + 2.6 * Math.sin(2 * Math.PI * 1.85 * t) + 0.4 * randn();
+    ay = -9.3 + 2.8 * Math.sin(2 * Math.PI * 1.85 * t + 0.5) + 0.4 * randn();
+    az = 1.6 + 2.2 * Math.cos(2 * Math.PI * 1.85 * t) + 0.35 * randn();
+    gx = 0.04 + 1.3 * Math.sin(2 * Math.PI * 1.85 * t) + 0.15 * randn();
+    gy = -0.05 + 0.9 * Math.cos(2 * Math.PI * 1.85 * t) + 0.15 * randn();
+    gz = 0.03 + 1.1 * Math.sin(2 * Math.PI * 0.92 * t) + 0.12 * randn();
+  } else if (activity === 'Jogging') {
+    ax = 1.2 + 2.4 * Math.sin(2 * Math.PI * 2.9 * t) + 0.8 * randn();
+    ay = -9.6 + 12.5 * Math.sin(2 * Math.PI * 2.9 * t) + 4.2 * Math.cos(2 * Math.PI * 5.8 * t) + 1.2 * randn();
+    az = 1.4 + 2.2 * Math.cos(2 * Math.PI * 2.9 * t) + 0.8 * randn();
+    gx = 0.06 + 2.2 * Math.sin(2 * Math.PI * 2.9 * t) + 0.35 * randn();
+    gy = -0.08 + 3.8 * Math.sin(2 * Math.PI * 2.9 * t + 0.2) + 0.4 * randn();
+    gz = 0.05 + 2.0 * Math.cos(2 * Math.PI * 2.9 * t) + 0.3 * randn();
+  } else if (activity === 'Stairs') {
+    const s = Math.max(0.0, Math.sin(2 * Math.PI * 1.3 * t));
+    const pulse = Math.pow(s, 4) * 7.5 - 1.5;
+    ax = 2.2 + 0.5 * Math.sin(2 * Math.PI * 1.3 * t) + 0.25 * randn();
+    ay = -7.6 + pulse + 1.8 * Math.sin(2 * Math.PI * 4.2 * t) + 0.4 * randn();
+    az = 4.6 + 0.6 * Math.cos(2 * Math.PI * 1.3 * t) + 0.25 * randn();
+    gx = 0.05 + 1.1 * Math.sin(2 * Math.PI * 1.3 * t) + 0.15 * randn();
+    gy = -0.05 + 1.05 * Math.cos(2 * Math.PI * 1.3 * t) + 0.15 * randn();
+    gz = 0.04 + 0.4 * Math.sin(2 * Math.PI * 2.6 * t) + 0.1 * randn();
+  } else if (activity === 'Sitting') {
+    ax = 4.8 + 0.06 * randn();
+    ay = -4.1 + 0.06 * randn();
+    az = 7.5 + 0.06 * randn();
+    gx = 0.01 + 0.015 * randn();
+    gy = -0.01 + 0.015 * randn();
+    gz = 0.01 + 0.015 * randn();
+  } else {
+    // Standing
+    ax = 1.2 + 0.12 * randn();
+    ay = -9.85 + 0.14 * randn();
+    az = 0.6 + 0.10 * randn();
+    gx = 0.01 + 0.18 * Math.sin(2 * Math.PI * 0.6 * t) + 0.05 * randn();
+    gy = -0.01 + 0.14 * Math.cos(2 * Math.PI * 0.8 * t) + 0.05 * randn();
+    gz = 0.01 + 0.12 * Math.sin(2 * Math.PI * 0.5 * t) + 0.04 * randn();
+  }
+
+  return {
+    acc: { x: ax, y: ay, z: az },
+    gyr: { x: gx, y: gy, z: gz },
+  };
+}
+
+// Initialize Live Chart.js Waveform Plots
+function createLiveChart(canvasId, yTitle) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  const labels = Array.from({ length: WINDOW_SIZE }, (_, i) => (i / 20).toFixed(1));
+  return new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'X', data: Array(WINDOW_SIZE).fill(null), borderColor: '#ef4444', borderWidth: 1.8, pointRadius: 0, tension: 0.15 },
+        { label: 'Y', data: Array(WINDOW_SIZE).fill(null), borderColor: '#10b981', borderWidth: 1.8, pointRadius: 0, tension: 0.15 },
+        { label: 'Z', data: Array(WINDOW_SIZE).fill(null), borderColor: '#3b82f6', borderWidth: 1.8, pointRadius: 0, tension: 0.15 },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { mode: 'none' },
+      plugins: {
+        legend: { position: 'top', align: 'end', labels: { boxWidth: 10, font: { size: 11 } } },
+      },
+      scales: {
+        x: {
+          title: { display: true, text: 'Window Time (s)', font: { size: 11 } },
+          ticks: { maxTicksLimit: 6, font: { size: 10 } },
+          grid: { display: false },
+        },
+        y: {
+          title: { display: true, text: yTitle, font: { size: 11 } },
+          ticks: { font: { size: 10 } },
+          grid: { color: '#f1f5f9' },
+        },
+      },
+    },
+  });
+}
+
+const liveAccChart = createLiveChart('chart-live-acc', 'm/s²');
+const liveGyrChart = createLiveChart('chart-live-gyr', 'rad/s');
+
+function updateLiveCharts() {
+  const pad = WINDOW_SIZE - accBuffer.length;
+  const padArr = pad > 0 ? Array(pad).fill(null) : [];
+
+  liveAccChart.data.datasets[0].data = padArr.concat(accBuffer.map(p => p.x));
+  liveAccChart.data.datasets[1].data = padArr.concat(accBuffer.map(p => p.y));
+  liveAccChart.data.datasets[2].data = padArr.concat(accBuffer.map(p => p.z));
+  liveAccChart.update('none');
+
+  liveGyrChart.data.datasets[0].data = padArr.concat(gyrBuffer.map(p => p.x));
+  liveGyrChart.data.datasets[1].data = padArr.concat(gyrBuffer.map(p => p.y));
+  liveGyrChart.data.datasets[2].data = padArr.concat(gyrBuffer.map(p => p.z));
+  liveGyrChart.update('none');
+
+  if (accBuffer.length > 0) {
+    const a = accBuffer[accBuffer.length - 1];
+    const g = gyrBuffer[gyrBuffer.length - 1];
+    document.getElementById('live-acc-readout').textContent =
+      `X: ${a.x.toFixed(2)} | Y: ${a.y.toFixed(2)} | Z: ${a.z.toFixed(2)}`;
+    document.getElementById('live-gyr-readout').textContent =
+      `X: ${g.x.toFixed(2)} | Y: ${g.y.toFixed(2)} | Z: ${g.z.toFixed(2)}`;
+
+    // Live sensor telemetry diagnostics (last 20 samples = 1s)
+    const recentA = accBuffer.slice(-20);
+    const recentG = gyrBuffer.slice(-20);
+    const meanAx = recentA.reduce((s, p) => s + p.x, 0) / recentA.length;
+    const meanAy = recentA.reduce((s, p) => s + p.y, 0) / recentA.length;
+    const meanAz = recentA.reduce((s, p) => s + p.z, 0) / recentA.length;
+    const accMag = Math.sqrt(meanAx * meanAx + meanAy * meanAy + meanAz * meanAz);
+    const motionMag = recentA.reduce((s, p) => {
+      const dx = p.x - meanAx, dy = p.y - meanAy, dz = p.z - meanAz;
+      return s + Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }, 0) / recentA.length;
+    const gyrMag = recentG.reduce((s, p) => s + Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z), 0) / recentG.length;
+
+    document.getElementById('sensor-telemetry').classList.remove('hidden');
+    document.getElementById('tel-acc-mag').textContent = `|Acc|: ${accMag.toFixed(2)} m/s²`;
+    document.getElementById('tel-motion').textContent = `Motion: ${motionMag.toFixed(2)} m/s²`;
+    document.getElementById('tel-gyr-mag').textContent = `|Gyro|: ${gyrMag.toFixed(2)} rad/s`;
+    document.getElementById('tel-rate').textContent = activeMode === 'sim'
+      ? 'Sensor Rate: 20.0 Hz (Sim)'
+      : `Sensor Rate: ${measuredHz.toFixed(1)} Hz`;
+  }
+}
+
+function setStreamStatus(text, colorClass) {
+  const dot = document.getElementById('stream-status-dot');
+  dot.className = `w-2.5 h-2.5 rounded-full ${colorClass}`;
+  document.getElementById('stream-status-text').textContent = text;
+}
+
+function updateBufferUI() {
+  const pct = Math.min(100, (accBuffer.length / WINDOW_SIZE) * 100);
+  document.getElementById('buffer-progress-bar').style.width = `${pct}%`;
+  const nextIn = accBuffer.length < WINDOW_SIZE
+    ? `${accBuffer.length} / ${WINDOW_SIZE}`
+    : `100 / 100 (next in ${Math.max(0, STEP_SIZE - samplesSincePredict)})`;
+  document.getElementById('buffer-count-label').textContent = nextIn;
+  document.getElementById('btn-predict-now').disabled = accBuffer.length < WINDOW_SIZE;
+}
+
+function renderLivePrediction(res) {
+  const meta = actMeta(res.predicted_activity);
+  const confPct = (res.confidence * 100).toFixed(1);
+
+  document.getElementById('pred-emoji').textContent = meta.emoji;
+  document.getElementById('pred-label').textContent = res.predicted_activity;
+  document.getElementById('pred-conf').textContent = `${confPct}% confidence`;
+  document.getElementById('pred-latency').textContent = `${res.inference_ms.toFixed(2)} ms`;
+
+  const hero = document.getElementById('pred-hero');
+  hero.className = `rounded-xl p-5 border text-center transition ${meta.badge}`;
+
+  const barsEl = document.getElementById('prob-bars');
+  barsEl.innerHTML = Object.entries(res.probabilities).map(([cls, prob]) => {
+    const p = (prob * 100).toFixed(1);
+    const cMeta = actMeta(cls);
+    const isTop = cls === res.predicted_activity;
+    return `
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <span class="${isTop ? 'font-bold text-slate-900' : 'text-slate-600'}">${cMeta.emoji} ${cls}</span>
+          <span class="font-mono ${isTop ? 'font-bold text-slate-900' : 'text-slate-500'}">${p}%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full rounded-full transition-all duration-300" style="width:${p}%; background:${cMeta.bar}"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  predHistoryCount += 1;
+  document.getElementById('history-count').textContent = `${predHistoryCount}`;
+  const histEl = document.getElementById('pred-history');
+  if (predHistoryCount === 1) histEl.innerHTML = '';
+  const ts = new Date().toLocaleTimeString();
+  const flipTag = document.getElementById('toggle-flip-180').checked ? ' [180°]' : '';
+  const row = document.createElement('div');
+  row.className = 'flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100';
+  row.innerHTML = `
+    <span class="font-semibold text-slate-800">${meta.emoji} ${res.predicted_activity}${flipTag}</span>
+    <span class="font-mono text-slate-500">${confPct}% &middot; ${ts}</span>
+  `;
+  histEl.prepend(row);
+  while (histEl.children.length > 15) histEl.removeChild(histEl.lastChild);
+}
+
+async function triggerLivePredict() {
+  if (accBuffer.length < WINDOW_SIZE || predictInFlight) return;
+  predictInFlight = true;
+  try {
+    const placementMode = activeMode === 'sim'
+      ? 'pocket'
+      : (document.getElementById('select-placement-mode')?.value || 'auto');
+    const resp = await fetch('/api/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        accel: accBuffer.slice(-WINDOW_SIZE),
+        gyro: gyrBuffer.slice(-WINDOW_SIZE),
+        placement_mode: placementMode,
+      }),
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+      throw new Error(err.detail || 'Prediction failed');
+    }
+    const data = await resp.json();
+    renderLivePrediction(data);
+  } catch (err) {
+    setStreamStatus(`Prediction error: ${err.message}`, 'bg-red-500');
+  } finally {
+    predictInFlight = false;
+  }
+}
+
+function pushSample(accPt, gyrPt) {
+  const flipped = document.getElementById('toggle-flip-180').checked;
+  const sx = flipped ? -1 : 1;
+  const sy = flipped ? -1 : 1;
+
+  accBuffer.push({ x: accPt.x * sx, y: accPt.y * sy, z: accPt.z });
+  gyrBuffer.push({ x: gyrPt.x * sx, y: gyrPt.y * sy, z: gyrPt.z });
+
+  if (accBuffer.length > WINDOW_SIZE) accBuffer.shift();
+  if (gyrBuffer.length > WINDOW_SIZE) gyrBuffer.shift();
+
+  samplesSincePredict += 1;
+  updateBufferUI();
+
+  // Render charts at 10 Hz (every 2nd sample) for smooth low-CPU mobile performance
+  if (samplesSincePredict % 2 === 0 || accBuffer.length <= 5) {
+    updateLiveCharts();
+  }
+
+  // Trigger inference once initial 100 samples collected, then every 50 samples (50% overlap)
+  if (accBuffer.length === WINDOW_SIZE && samplesSincePredict >= STEP_SIZE) {
+    samplesSincePredict = 0;
+    triggerLivePredict();
+  }
+}
+
+function setAccSourceBadge(label, classes) {
+  const el = document.getElementById('acc-source-badge');
+  if (!el) return;
+  if (!label) {
+    el.classList.add('hidden');
+    return;
+  }
+  el.textContent = label;
+  el.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${classes}`;
+}
+
+function recordHardwareSampleRate() {
+  const now = performance.now();
+  if (rateWindowStart === 0) {
+    rateWindowStart = now;
+    rateWindowCount = 1;
+    return;
+  }
+  rateWindowCount += 1;
+  const elapsed = (now - rateWindowStart) / 1000.0;
+  if (elapsed >= 1.0) {
+    measuredHz = rateWindowCount / elapsed;
+    rateWindowStart = now;
+    rateWindowCount = 0;
+  }
+}
+
+function setGyroSourceBadge(label, classes) {
+  const el = document.getElementById('gyro-source-badge');
+  if (!el) return;
+  if (!label) {
+    el.classList.add('hidden');
+    return;
+  }
+  el.textContent = label;
+  el.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${classes}`;
+}
+
+function wrapDeltaDeg(delta) {
+  let d = delta;
+  while (d > 180) d -= 360;
+  while (d < -180) d += 360;
+  return d;
+}
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function onDeviceOrientation(e) {
+  // Only use orientation derivative if neither W3C Gyroscope nor DeviceMotion rotationRate is active
+  if (gyroSource === 'w3c' || gyroSource === 'devicemotion') return;
+  if (e.alpha === null && e.beta === null && e.gamma === null) return;
+
+  const now = performance.now();
+  const curr = {
+    a: Number(e.alpha) || 0,
+    b: Number(e.beta) || 0,
+    g: Number(e.gamma) || 0,
+    t: now,
+  };
+
+  if (lastOrient) {
+    const dt = (now - lastOrient.t) / 1000.0;
+    if (dt >= 0.015 && dt <= 0.5) {
+      const wx = clamp((wrapDeltaDeg(curr.b - lastOrient.b) * DEG_TO_RAD) / dt, -15, 15);
+      const wy = clamp((wrapDeltaDeg(curr.g - lastOrient.g) * DEG_TO_RAD) / dt, -15, 15);
+      const wz = clamp((wrapDeltaDeg(curr.a - lastOrient.a) * DEG_TO_RAD) / dt, -15, 15);
+      latestGyr = {
+        x: 0.65 * wx + 0.35 * latestGyr.x,
+        y: 0.65 * wy + 0.35 * latestGyr.y,
+        z: 0.65 * wz + 0.35 * latestGyr.z,
+      };
+      if (Math.abs(wx) + Math.abs(wy) + Math.abs(wz) > 1e-4 || gyroSource === 'none') {
+        gyroSource = 'orientation';
+        setGyroSourceBadge('Orientation dθ/dt', 'bg-amber-100 text-amber-800');
+      }
+    }
+  }
+  lastOrient = curr;
+}
+
+function updateAccelTiltFallback() {
+  // Tier 4: Fallback for devices lacking hardware gyroscope & compass (estimate tilt angular velocity from accel)
+  if ((gyroSource === 'none' || gyroSource === 'accel_fallback') && motionTicks > 20) {
+    const now = performance.now();
+    const pitch = Math.atan2(latestAcc.y, Math.sqrt(latestAcc.x * latestAcc.x + latestAcc.z * latestAcc.z) + 1e-6);
+    const roll = Math.atan2(latestAcc.x, latestAcc.z);
+    if (lastAccAngles) {
+      const dt = (now - lastAccAngles.t) / 1000.0;
+      if (dt >= 0.015 && dt <= 0.5) {
+        let dRoll = roll - lastAccAngles.roll;
+        while (dRoll > Math.PI) dRoll -= 2 * Math.PI;
+        while (dRoll < -Math.PI) dRoll += 2 * Math.PI;
+        const wx = clamp((pitch - lastAccAngles.pitch) / dt, -12, 12);
+        const wy = clamp(dRoll / dt, -12, 12);
+        latestGyr = {
+          x: 0.6 * wx + 0.4 * latestGyr.x,
+          y: 0.6 * wy + 0.4 * latestGyr.y,
+          z: 0.5 * (wx - wy) * 0.3 + 0.5 * latestGyr.z,
+        };
+        gyroSource = 'accel_fallback';
+        setGyroSourceBadge('Accel Tilt Fallback', 'bg-orange-100 text-orange-800');
+      }
+    }
+    lastAccAngles = { pitch, roll, t: now };
+  }
+}
+
+function onDeviceMotion(e) {
+  const a = e.accelerationIncludingGravity || e.acceleration;
+  if (accSource !== 'w3c' && a && (a.x !== null || a.y !== null || a.z !== null)) {
+    const ax = Number(a.x) || 0;
+    const ay = Number(a.y) || 0;
+    const az = Number(a.z) || 0;
+    if (Math.abs(ax) + Math.abs(ay) + Math.abs(az) > 1e-6 || hasReceivedMotion) {
+      hasReceivedMotion = true;
+      motionTicks += 1;
+      recordHardwareSampleRate();
+      accSource = 'devicemotion';
+      setAccSourceBadge(
+        e.accelerationIncludingGravity ? 'DeviceMotion' : 'Linear Accel',
+        'bg-emerald-100 text-emerald-800'
+      );
+      latestAcc = { x: ax, y: ay, z: az };
+    }
+  }
+
+  // Tier 2: DeviceMotionEvent.rotationRate (used when W3C Gyroscope API isn't providing readings)
+  if (gyroSource !== 'w3c') {
+    const r = e.rotationRate;
+    if (r && (r.alpha !== null || r.beta !== null || r.gamma !== null)) {
+      const gx = (Number(r.beta) || 0) * DEG_TO_RAD;
+      const gy = (Number(r.gamma) || 0) * DEG_TO_RAD;
+      const gz = (Number(r.alpha) || 0) * DEG_TO_RAD;
+      if (Math.abs(gx) + Math.abs(gy) + Math.abs(gz) > 1e-5) {
+        gyroSource = 'devicemotion';
+        setGyroSourceBadge('DeviceMotion', 'bg-emerald-100 text-emerald-800');
+        latestGyr = { x: gx, y: gy, z: gz };
+      } else if (gyroSource === 'devicemotion') {
+        latestGyr = { x: gx, y: gy, z: gz };
+      }
+    }
+  }
+
+  updateAccelTiltFallback();
+}
+
+function stopStreaming() {
+  if (samplerTimer) {
+    clearInterval(samplerTimer);
+    samplerTimer = null;
+  }
+  if (noMotionTimer) {
+    clearTimeout(noMotionTimer);
+    noMotionTimer = null;
+  }
+  if (accSensor) {
+    try { accSensor.stop(); } catch (_) {}
+    accSensor = null;
+  }
+  if (gyroSensor) {
+    try { gyroSensor.stop(); } catch (_) {}
+    gyroSensor = null;
+  }
+  if (wakeLock) {
+    try { wakeLock.release(); } catch (_) {}
+    wakeLock = null;
+  }
+  if (activeMode === 'phone') {
+    window.removeEventListener('devicemotion', onDeviceMotion);
+    window.removeEventListener('deviceorientation', onDeviceOrientation);
+  }
+  accSource = 'none';
+  gyroSource = 'none';
+  lastOrient = null;
+  lastAccAngles = null;
+  motionTicks = 0;
+  rateWindowCount = 0;
+  rateWindowStart = 0;
+  measuredHz = 0;
+  setAccSourceBadge('', '');
+  setGyroSourceBadge('', '');
+  document.getElementById('sensor-telemetry').classList.add('hidden');
+  activeMode = null;
+  document.getElementById('btn-stop-stream').disabled = true;
+  document.querySelectorAll('.sim-btn').forEach(b => b.classList.remove('ring-2', 'ring-blue-600', 'bg-blue-50'));
+  setStreamStatus('Stopped. Tap Start Phone Sensors or choose a simulated activity.', 'bg-slate-400');
+}
+
+async function startPhoneSensors() {
+  stopStreaming();
+
+  if (typeof DeviceMotionEvent === 'undefined' && !('Accelerometer' in window) && !('Gyroscope' in window)) {
+    setStreamStatus('Motion sensors are not supported in this browser. Use Simulate Activity mode.', 'bg-amber-500');
+    return;
+  }
+
+  // iOS 13+ explicit user-gesture permission prompts (Motion + Orientation)
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    try {
+      const perm = await DeviceMotionEvent.requestPermission();
+      if (perm !== 'granted') {
+        setStreamStatus('iOS Motion Sensor permission denied. Enable Motion & Orientation Access in Safari Settings.', 'bg-red-500');
+        return;
+      }
+    } catch (err) {
+      setStreamStatus(`Permission request failed: ${err.message}. Ensure HTTPS.`, 'bg-red-500');
+      return;
+    }
+  }
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+  }
+
+  // Keep phone screen awake while collecting motion windows (prevents OS sensor throttling)
+  if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+    try { wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
+  }
+
+  accBuffer = [];
+  gyrBuffer = [];
+  samplesSincePredict = 0;
+  hasReceivedMotion = false;
+  accSource = 'none';
+  gyroSource = 'none';
+  lastOrient = null;
+  lastAccAngles = null;
+  motionTicks = 0;
+  rateWindowCount = 0;
+  rateWindowStart = 0;
+  measuredHz = 0;
+  latestGyr = { x: 0, y: 0, z: 0 };
+  activeMode = 'phone';
+  document.getElementById('btn-stop-stream').disabled = false;
+
+  // Tier 1 (Accel): W3C Generic Accelerometer API (Android Chrome HTTPS -> native 20 Hz m/s²)
+  if ('Accelerometer' in window) {
+    try {
+      accSensor = new Accelerometer({ frequency: 20 });
+      accSensor.addEventListener('reading', () => {
+        const ax = Number(accSensor.x) || 0;
+        const ay = Number(accSensor.y) || 0;
+        const az = Number(accSensor.z) || 0;
+        if (Math.abs(ax) + Math.abs(ay) + Math.abs(az) > 1e-6 || accSource === 'w3c') {
+          hasReceivedMotion = true;
+          motionTicks += 1;
+          recordHardwareSampleRate();
+          accSource = 'w3c';
+          setAccSourceBadge('W3C Accelerometer', 'bg-emerald-100 text-emerald-800');
+          latestAcc = { x: ax, y: ay, z: az };
+          updateAccelTiltFallback();
+        }
+      });
+      accSensor.addEventListener('error', () => { accSensor = null; });
+      accSensor.start();
+    } catch (_) {
+      accSensor = null;
+    }
+  }
+
+  // Tier 1 (Gyro): W3C Generic Gyroscope Sensor API (Android Chrome HTTPS -> native 20 Hz rad/s)
+  if ('Gyroscope' in window) {
+    try {
+      gyroSensor = new Gyroscope({ frequency: 20 });
+      gyroSensor.addEventListener('reading', () => {
+        const gx = Number(gyroSensor.x) || 0;
+        const gy = Number(gyroSensor.y) || 0;
+        const gz = Number(gyroSensor.z) || 0;
+        if (Math.abs(gx) + Math.abs(gy) + Math.abs(gz) > 1e-6 || gyroSource === 'w3c') {
+          gyroSource = 'w3c';
+          setGyroSourceBadge('W3C Gyroscope', 'bg-emerald-100 text-emerald-800');
+          latestGyr = { x: gx, y: gy, z: gz };
+        }
+      });
+      gyroSensor.addEventListener('error', () => { gyroSensor = null; });
+      gyroSensor.start();
+    } catch (_) {
+      gyroSensor = null;
+    }
+  }
+
+  window.addEventListener('devicemotion', onDeviceMotion);
+  window.addEventListener('deviceorientation', onDeviceOrientation);
+  setAccSourceBadge('Detecting accel...', 'bg-slate-100 text-slate-600');
+  setGyroSourceBadge('Detecting gyro...', 'bg-slate-100 text-slate-600');
+  setStreamStatus('Waiting for live smartphone Accelerometer + Gyroscope @ 20 Hz...', 'bg-emerald-500 live-dot');
+
+  samplerTimer = setInterval(() => {
+    // Never push dummy/uninitialized samples before real hardware motion readings arrive
+    if (!hasReceivedMotion) return;
+    if (accBuffer.length === 0) {
+      setStreamStatus('Streaming live smartphone Accelerometer + Gyroscope @ 20 Hz...', 'bg-emerald-500 live-dot');
+    }
+    pushSample(latestAcc, latestGyr);
+  }, SAMPLE_MS);
+
+  // Helpful fallback notice if desktop browser fires no DeviceMotion events after 2.2s
+  noMotionTimer = setTimeout(() => {
+    noMotionTimer = null;
+    if (activeMode === 'phone' && !hasReceivedMotion) {
+      setStreamStatus('No hardware motion events detected on this device — check Site Settings → Motion Sensors on mobile, or use Simulate Activity on desktop.', 'bg-amber-500');
+    }
+  }, 2200);
+}
+
+function startSimulator(activity) {
+  stopStreaming();
+  simActivity = activity;
+  simTick = 0;
+  accBuffer = [];
+  gyrBuffer = [];
+  samplesSincePredict = 0;
+  activeMode = 'sim';
+  accSource = 'sim';
+  gyroSource = 'sim';
+  setAccSourceBadge('Simulated', 'bg-blue-100 text-blue-800');
+  setGyroSourceBadge('Simulated', 'bg-blue-100 text-blue-800');
+  document.getElementById('btn-stop-stream').disabled = false;
+
+  document.querySelectorAll('.sim-btn').forEach(b => {
+    const isSel = b.dataset.activity === activity;
+    b.classList.toggle('ring-2', isSel);
+    b.classList.toggle('ring-blue-600', isSel);
+    b.classList.toggle('bg-blue-50', isSel);
+  });
+
+  setStreamStatus(`Simulating "${activity}" @ 20 Hz (sending real 72-feature DSP windows to /api/predict)...`, 'bg-blue-600 live-dot');
+
+  // Pre-seed 50 samples (2.5s) quickly so first prediction arrives within 2.5s instead of 5s!
+  for (let i = 0; i < 50; i++) {
+    const s = generateSimulatedSample(simActivity, simTick++);
+    pushSample(s.acc, s.gyr);
+  }
+  samplesSincePredict = 0;
+
+  samplerTimer = setInterval(() => {
+    const s = generateSimulatedSample(simActivity, simTick++);
+    pushSample(s.acc, s.gyr);
+  }, SAMPLE_MS);
+}
+
+document.getElementById('btn-start-phone').addEventListener('click', startPhoneSensors);
+document.getElementById('btn-stop-stream').addEventListener('click', stopStreaming);
+document.getElementById('btn-predict-now').addEventListener('click', triggerLivePredict);
+document.querySelectorAll('.sim-btn').forEach(btn => {
+  btn.addEventListener('click', () => startSimulator(btn.dataset.activity));
+});
+
+// When user flips phone 180° while buffered, invert buffered points immediately and re-predict if full window ready
+document.getElementById('toggle-flip-180').addEventListener('change', () => {
+  if (accBuffer.length > 0) {
+    accBuffer = accBuffer.map(p => ({ x: -p.x, y: -p.y, z: p.z }));
+    gyrBuffer = gyrBuffer.map(p => ({ x: -p.x, y: -p.y, z: p.z }));
+    updateLiveCharts();
+  }
+  if (accBuffer.length >= WINDOW_SIZE) {
+    triggerLivePredict();
+  }
+});
+
+// ============================================================================
+// TABS 2 & 3: DYNAMIC RENDERING FROM /api/metrics (ZERO HARDCODED METRICS)
+// ============================================================================
+let cachedMetrics = null;
+let cmDisplayMode = 'counts'; // 'counts' | 'pct'
+
+function renderConfusionMatrix(cmObj) {
+  const { labels, matrix } = cmObj;
+  const rowSums = matrix.map(row => row.reduce((a, b) => a + b, 0));
+  const totalWindows = rowSums.reduce((a, b) => a + b, 0);
+  const maxVal = Math.max(...matrix.flat());
+
+  document.getElementById('cm-total-windows').textContent = `Total Test Windows: ${totalWindows.toLocaleString()}`;
+
+  let html = `<table class="w-full border-collapse text-xs">
+    <thead>
+      <tr>
+        <th class="p-2 text-left text-slate-400 font-semibold">True \\ Pred</th>
+        ${labels.map(l => `<th class="p-2 text-center font-bold text-slate-700">${l}</th>`).join('')}
+      </tr>
+    </thead>
+    <tbody>`;
+
+  matrix.forEach((row, i) => {
+    html += `<tr><td class="p-2 font-bold text-slate-700 whitespace-nowrap">${labels[i]}</td>`;
+    row.forEach((val, j) => {
+      const pct = rowSums[i] > 0 ? (val / rowSums[i]) * 100 : 0;
+      const intensity = cmDisplayMode === 'pct' ? pct / 100 : (maxVal > 0 ? val / maxVal : 0);
+      const isDiag = i === j;
+      const bg = isDiag
+        ? `rgba(37, 99, 235, ${0.12 + intensity * 0.85})`
+        : (val > 0 ? `rgba(244, 63, 94, ${0.06 + intensity * 0.65})` : '#f8fafc');
+      const textColor = intensity > 0.55 ? '#ffffff' : '#0f172a';
+      const displayVal = cmDisplayMode === 'pct' ? `${pct.toFixed(1)}%` : val.toLocaleString();
+      const subText = cmDisplayMode === 'pct' ? `${val}` : `${pct.toFixed(1)}%`;
+
+      html += `
+        <td class="p-1">
+          <div class="heatmap-cell rounded-lg py-2.5 px-1.5 text-center border border-white/60"
+               style="background:${bg}; color:${textColor}"
+               title="True: ${labels[i]} → Predicted: ${labels[j]} (${val} windows, ${pct.toFixed(1)}% of true ${labels[i]})">
+            <div class="font-mono font-bold text-sm leading-tight">${displayVal}</div>
+            <div class="text-[10px] opacity-80 font-mono">${subText}</div>
+          </div>
+        </td>`;
+    });
+    html += `</tr>`;
+  });
+
+  html += `</tbody></table>`;
+  document.getElementById('cm-container').innerHTML = html;
+}
+
+document.getElementById('cm-mode-counts').addEventListener('click', () => {
+  cmDisplayMode = 'counts';
+  document.getElementById('cm-mode-counts').className = 'px-2.5 py-1 rounded-md bg-white shadow-sm text-slate-900';
+  document.getElementById('cm-mode-pct').className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+  if (cachedMetrics) renderConfusionMatrix(cachedMetrics.confusion_matrix);
+});
+
+document.getElementById('cm-mode-pct').addEventListener('click', () => {
+  cmDisplayMode = 'pct';
+  document.getElementById('cm-mode-pct').className = 'px-2.5 py-1 rounded-md bg-white shadow-sm text-slate-900';
+  document.getElementById('cm-mode-counts').className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+  if (cachedMetrics) renderConfusionMatrix(cachedMetrics.confusion_matrix);
+});
+
+function populateDashboardFromMetrics(m) {
+  cachedMetrics = m;
+  const b = m.benchmarks;
+
+  // Header & Footer metadata
+  document.getElementById('hdr-course').textContent = m.course;
+  document.getElementById('hdr-group').textContent = m.group;
+  document.getElementById('footer-group').textContent = `${m.group} — ${m.course}`;
+
+  // Top KPI strip
+  const bestRow = m.spark_models.find(r => r.Model === m.best_spark_model) || m.spark_models[0];
+  document.getElementById('kpi-rows').textContent = `${(b.total_clean_rows / 1e6).toFixed(2)}M`;
+  document.getElementById('kpi-speedup').textContent = `${b.query_speedup}×`;
+  document.getElementById('kpi-best-acc').textContent = `${bestRow['Test Accuracy (%)'].toFixed(2)}%`;
+  document.getElementById('kpi-stream').textContent = `${b.stream_throughput_wps} win/s`;
+
+  // Tab 2: Confusion Matrix
+  renderConfusionMatrix(m.confusion_matrix);
+  document.getElementById('eval-best-model-inline').textContent = m.best_spark_model;
+  document.getElementById('best-spark-badge').textContent = `Best: ${m.best_spark_model}`;
+
+  // Tab 2: Per-Class Table
+  document.getElementById('per-class-tbody').innerHTML = m.per_class_metrics.map(row => {
+    const meta = actMeta(row.Activity);
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="py-2.5 px-3 font-semibold text-slate-900">${meta.emoji} ${row.Activity}</td>
+        <td class="py-2.5 px-3 text-right font-mono">${row.Precision.toFixed(2)}%</td>
+        <td class="py-2.5 px-3 text-right font-mono">${row.Recall.toFixed(2)}%</td>
+        <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">${row['F1-Score'].toFixed(2)}%</td>
+        <td class="py-2.5 px-3 text-right font-mono text-slate-500">${row.Windows.toLocaleString()}</td>
+        <td class="py-2.5 px-3">
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full rounded-full" style="width:${row['F1-Score']}%; background:${meta.bar}"></div>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+
+  // Tab 2: Per-Class Grouped Bar Chart
+  new Chart(document.getElementById('chart-per-class'), {
+    type: 'bar',
+    data: {
+      labels: m.per_class_metrics.map(r => r.Activity),
+      datasets: [
+        { label: 'Precision (%)', data: m.per_class_metrics.map(r => r.Precision), backgroundColor: '#3b82f6', borderRadius: 6 },
+        { label: 'Recall (%)', data: m.per_class_metrics.map(r => r.Recall), backgroundColor: '#10b981', borderRadius: 6 },
+        { label: 'F1-Score (%)', data: m.per_class_metrics.map(r => r['F1-Score']), backgroundColor: '#6366f1', borderRadius: 6 },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, max: 100, title: { display: true, text: 'Score (%)' } } },
+      plugins: { legend: { position: 'top' } },
+    },
+  });
+
+  // Tab 2: Spark Models Table & Chart
+  document.getElementById('spark-models-tbody').innerHTML = m.spark_models.map(r => {
+    const isBest = r.Model === m.best_spark_model;
+    return `
+      <tr class="${isBest ? 'bg-blue-50/70' : 'hover:bg-slate-50'}">
+        <td class="py-2.5 px-3 font-semibold text-slate-900">
+          ${r.Model}
+          ${isBest ? '<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-blue-600 text-white">BEST</span>' : ''}
+        </td>
+        <td class="py-2.5 px-3 text-right font-mono font-bold">${r['Test Accuracy (%)'].toFixed(2)}%</td>
+        <td class="py-2.5 px-3 text-right font-mono">${r['Weighted F1 (%)'].toFixed(2)}%</td>
+        <td class="py-2.5 px-3 text-right font-mono text-slate-600">${r['Train+Eval Time (s)'].toFixed(1)}s</td>
+      </tr>`;
+  }).join('');
+
+  new Chart(document.getElementById('chart-spark-models'), {
+    type: 'bar',
+    data: {
+      labels: m.spark_models.map(r => r.Model),
+      datasets: [
+        { label: 'Test Accuracy (%)', data: m.spark_models.map(r => r['Test Accuracy (%)']), backgroundColor: '#2563eb', borderRadius: 6 },
+        { label: 'Weighted F1 (%)', data: m.spark_models.map(r => r['Weighted F1 (%)']), backgroundColor: '#0ea5e9', borderRadius: 6 },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, max: 100 } },
+      plugins: { legend: { position: 'top' } },
+    },
+  });
+
+  // Tab 3: Benchmarks Telemetry Cards
+  document.getElementById('bench-rows').textContent = b.total_clean_rows.toLocaleString();
+  document.getElementById('bench-quarantine').textContent = `Quarantined rows: ${b.quarantined_rows.toLocaleString()}`;
+  document.getElementById('bench-comp').textContent = `${b.compression_ratio}×`;
+  document.getElementById('bench-comp-sub').textContent = `${b.raw_txt_mb} MB → ${b.silver_parquet_mb} MB`;
+  document.getElementById('bench-speedup').textContent = `${b.query_speedup}×`;
+  document.getElementById('bench-speedup-sub').textContent = `${b.raw_query_sec}s → ${b.parquet_query_sec}s`;
+  document.getElementById('bench-gold-sec').textContent = `${b.gold_dsp_sec}s`;
+  document.getElementById('bench-stream-wps').textContent = `${b.stream_throughput_wps} win/s`;
+  document.getElementById('bench-stream-sub').textContent = `${b.stream_windows} windows in ${b.stream_total_sec}s`;
+
+  document.getElementById('badge-compression').textContent = `${b.compression_ratio}× Smaller`;
+  document.getElementById('badge-speedup').textContent = `${b.query_speedup}× Faster`;
+
+  // Tab 3: Storage Chart
+  new Chart(document.getElementById('chart-storage'), {
+    type: 'bar',
+    data: {
+      labels: ['Raw TXT (Bronze)', 'Silver Parquet (Snappy)'],
+      datasets: [{
+        label: 'Disk Size (MB)',
+        data: [b.raw_txt_mb, b.silver_parquet_mb],
+        backgroundColor: ['#94a3b8', '#2563eb'],
+        borderRadius: 8,
+        barThickness: 56,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, title: { display: true, text: 'Size (MB)' } } },
+    },
+  });
+
+  // Tab 3: Query Latency Chart
+  new Chart(document.getElementById('chart-latency'), {
+    type: 'bar',
+    data: {
+      labels: ['Raw TXT Query', 'Silver Parquet Query'],
+      datasets: [{
+        label: 'Query Latency (seconds)',
+        data: [b.raw_query_sec, b.parquet_query_sec],
+        backgroundColor: ['#f97316', '#10b981'],
+        borderRadius: 8,
+        barThickness: 56,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, title: { display: true, text: 'Latency (s)' } } },
+    },
+  });
+
+  // Tab 3: Ablation Chart & Table
+  new Chart(document.getElementById('chart-ablation'), {
+    type: 'bar',
+    data: {
+      labels: m.ablation.map(a => a.Configuration),
+      datasets: [
+        { label: 'Accuracy (%)', data: m.ablation.map(a => a['Accuracy (%)']), backgroundColor: '#6366f1', borderRadius: 6 },
+        { label: 'Weighted F1 (%)', data: m.ablation.map(a => a['Weighted F1 (%)']), backgroundColor: '#14b8a6', borderRadius: 6 },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { suggestedMin: 60, suggestedMax: 85, title: { display: true, text: 'Score (%)' } } },
+    },
+  });
+
+  document.getElementById('ablation-tbody').innerHTML = m.ablation.map(a => `
+    <tr class="hover:bg-slate-50">
+      <td class="py-2 px-2 font-semibold text-slate-800">${a.Configuration}</td>
+      <td class="py-2 px-2 text-right font-mono">${a.Features}</td>
+      <td class="py-2 px-2 text-right font-mono font-bold">${a['Accuracy (%)'].toFixed(2)}%</td>
+      <td class="py-2 px-2 text-right font-mono">${a['Weighted F1 (%)'].toFixed(2)}%</td>
+    </tr>
+  `).join('');
+
+  // Tab 3: Leakage Proof
+  const leakRand = m.leakage_proof.random_split_acc;
+  const leakSubj = m.leakage_proof.subject_independent_acc;
+  const leakGap = (leakRand - leakSubj).toFixed(2);
+  document.getElementById('badge-leakage-gap').textContent = `+${leakGap}% Fake Inflation`;
+  document.getElementById('leakage-callout').innerHTML =
+    `<strong>Key Scientific Finding:</strong> A naive random window split scores <strong>${leakRand.toFixed(2)}%</strong> because overlapping 5-second windows from the same person appear in both training and testing. Enforcing a strict <strong>Subject-Independent Split</strong> (40 train subjects vs. 11 unseen test subjects) yields an honest generalization score of <strong>${leakSubj.toFixed(2)}%</strong> — exposing a <strong>+${leakGap} percentage point</strong> data-leakage illusion.`;
+
+  new Chart(document.getElementById('chart-leakage'), {
+    type: 'bar',
+    data: {
+      labels: ['Naive Random Split (Leaked)', 'Subject-Independent Split (Honest)'],
+      datasets: [{
+        label: 'Test Accuracy (%)',
+        data: [leakRand, leakSubj],
+        backgroundColor: ['#f43f5e', '#2563eb'],
+        borderRadius: 8,
+        barThickness: 58,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, max: 105, title: { display: true, text: 'Accuracy (%)' } } },
+    },
+  });
+}
+
+async function loadMetrics() {
+  try {
+    const resp = await fetch('/api/metrics');
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    populateDashboardFromMetrics(data);
+  } catch (err) {
+    const el = document.getElementById('metrics-error');
+    el.textContent = `Failed to load verified benchmarks from /api/metrics: ${err.message}`;
+    el.classList.remove('hidden');
+  }
+}
+
+// ============================================================================
+// TAB 4: UPLOAD PHONE CSV (DRAG & DROP + SAMPLE GENERATOR)
+// ============================================================================
+let selectedAccelFile = null;
+let selectedGyroFile = null;
+let csvDistChart = null;
+let csvTimelineChart = null;
+
+function wireDropzone(dropId, inputId, labelId, onFile) {
+  const drop = document.getElementById(dropId);
+  const input = document.getElementById(inputId);
+  const label = document.getElementById(labelId);
+
+  drop.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => {
+    if (input.files && input.files[0]) {
+      onFile(input.files[0]);
+      label.innerHTML = `<span class="font-mono font-semibold text-blue-700">✓ ${input.files[0].name}</span> (${(input.files[0].size / 1024).toFixed(1)} KB)`;
+    }
+  });
+
+  ['dragenter', 'dragover'].forEach(evt => {
+    drop.addEventListener(evt, e => {
+      e.preventDefault();
+      drop.classList.add('dropzone-active');
+    });
+  });
+  ['dragleave', 'drop'].forEach(evt => {
+    drop.addEventListener(evt, e => {
+      e.preventDefault();
+      drop.classList.remove('dropzone-active');
+    });
+  });
+  drop.addEventListener('drop', e => {
+    const file = e.dataTransfer?.files?.[0];
+    if (file) {
+      onFile(file);
+      label.innerHTML = `<span class="font-mono font-semibold text-blue-700">✓ ${file.name}</span> (${(file.size / 1024).toFixed(1)} KB)`;
+    }
+  });
+}
+
+wireDropzone('drop-accel', 'input-accel', 'label-accel', f => { selectedAccelFile = f; });
+wireDropzone('drop-gyro', 'input-gyro', 'label-gyro', f => { selectedGyroFile = f; });
+
+function renderCsvResults(data) {
+  document.getElementById('csv-results').classList.remove('hidden');
+  const meta = actMeta(data.majority_activity);
+  document.getElementById('csv-maj-emoji').textContent = meta.emoji;
+  document.getElementById('csv-maj-label').textContent = data.majority_activity;
+  document.getElementById('csv-maj-conf').textContent =
+    `${(data.majority_confidence * 100).toFixed(1)}% avg confidence across ${data.total_windows} windows`;
+
+  const m = data.metadata || {};
+  document.getElementById('csv-meta-stats').innerHTML = `
+    <div>Accel rows: <strong>${(m.accel_rows || 0).toLocaleString()}</strong> | Gyro rows: <strong>${(m.gyro_rows || 0).toLocaleString()}</strong></div>
+    <div>Synchronized 20 Hz samples: <strong>${(m.used_samples || 0).toLocaleString()}</strong></div>
+    <div>Detected rate: <strong>${m.detected_hz ? m.detected_hz + ' Hz' : 'Assumed 20 Hz'}</strong> ${m.resampled_to_20hz ? '(resampled → 20 Hz)' : ''}</div>
+    <div>Total inference time: <strong>${data.inference_ms.toFixed(2)} ms</strong></div>
+  `;
+
+  // Distribution Chart
+  const distLabels = Object.keys(data.activity_counts);
+  const distVals = Object.values(data.activity_counts);
+  if (csvDistChart) csvDistChart.destroy();
+  csvDistChart = new Chart(document.getElementById('chart-csv-dist'), {
+    type: 'doughnut',
+    data: {
+      labels: distLabels,
+      datasets: [{
+        data: distVals,
+        backgroundColor: distLabels.map(l => actMeta(l).bar),
+        borderWidth: 2,
+        borderColor: '#ffffff',
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom' } },
+    },
+  });
+
+  // Timeline Chart
+  if (csvTimelineChart) csvTimelineChart.destroy();
+  csvTimelineChart = new Chart(document.getElementById('chart-csv-timeline'), {
+    type: 'bar',
+    data: {
+      labels: data.windows.map(w => `${w.start_sec}s`),
+      datasets: [{
+        label: 'Window Confidence (%)',
+        data: data.windows.map(w => +(w.confidence * 100).toFixed(1)),
+        backgroundColor: data.windows.map(w => actMeta(w.predicted_activity).bar),
+        borderRadius: 5,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const w = data.windows[ctx.dataIndex];
+              return `${w.predicted_activity}: ${(w.confidence * 100).toFixed(1)}% (${w.start_sec}s–${w.end_sec}s)`;
+            },
+          },
+        },
+      },
+      scales: { y: { beginAtZero: true, max: 100, title: { display: true, text: 'Confidence (%)' } } },
+    },
+  });
+
+  // Window-by-Window Table
+  document.getElementById('csv-windows-tbody').innerHTML = data.windows.map(w => {
+    const wm = actMeta(w.predicted_activity);
+    const top2 = Object.entries(w.probabilities).slice(0, 2)
+      .map(([k, v]) => `${k}: ${(v * 100).toFixed(1)}%`).join(' &middot; ');
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="py-2 px-3 font-mono text-slate-600">#${w.window_idx + 1}</td>
+        <td class="py-2 px-3 font-mono text-xs text-slate-500">${w.start_sec.toFixed(1)}s – ${w.end_sec.toFixed(1)}s</td>
+        <td class="py-2 px-3">
+          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${wm.badge}">
+            ${wm.emoji} ${w.predicted_activity}
+          </span>
+        </td>
+        <td class="py-2 px-3 text-right font-mono font-bold text-slate-800">${(w.confidence * 100).toFixed(1)}%</td>
+        <td class="py-2 px-3 text-xs font-mono text-slate-500">${top2}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function submitCsvFiles(accFile, gyrFile) {
+  const errEl = document.getElementById('csv-error');
+  errEl.classList.add('hidden');
+  const btn = document.getElementById('btn-run-csv');
+  btn.disabled = true;
+  btn.textContent = 'Analyzing...';
+
+  try {
+    const fd = new FormData();
+    fd.append('accel_file', accFile);
+    fd.append('gyro_file', gyrFile);
+    const resample = document.getElementById('csv-resample').checked;
+
+    const resp = await fetch(`/api/predict-csv?resample=${resample}`, { method: 'POST', body: fd });
+    const payload = await resp.json().catch(() => ({ detail: resp.statusText }));
+    if (!resp.ok) throw new Error(payload.detail || `HTTP ${resp.status}`);
+    renderCsvResults(payload);
+  } catch (err) {
+    errEl.textContent = `CSV Analysis Error: ${err.message}`;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Analyze CSV Recording';
+  }
+}
+
+document.getElementById('btn-run-csv').addEventListener('click', () => {
+  const errEl = document.getElementById('csv-error');
+  if (!selectedAccelFile || !selectedGyroFile) {
+    errEl.textContent = 'Please select both Accelerometer.csv and Gyroscope.csv before analyzing.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  submitCsvFiles(selectedAccelFile, selectedGyroFile);
+});
+
+// Built-in one-click sample CSV test (20s mixed Walking -> Jogging recording at 20 Hz)
+document.getElementById('btn-sample-csv').addEventListener('click', () => {
+  const accLines = ['seconds_elapsed,x,y,z'];
+  const gyrLines = ['seconds_elapsed,x,y,z'];
+  const totalSamples = 400; // 20 seconds @ 20 Hz -> 7 overlapping 5s windows
+
+  for (let i = 0; i < totalSamples; i++) {
+    const act = i < 250 ? 'Walking' : 'Jogging';
+    const s = generateSimulatedSample(act, i);
+    const t = (i / 20.0).toFixed(3);
+    accLines.push(`${t},${s.acc.x.toFixed(5)},${s.acc.y.toFixed(5)},${s.acc.z.toFixed(5)}`);
+    gyrLines.push(`${t},${s.gyr.x.toFixed(5)},${s.gyr.y.toFixed(5)},${s.gyr.z.toFixed(5)}`);
+  }
+
+  selectedAccelFile = new File([accLines.join('\n')], 'Sample_Accelerometer_20Hz.csv', { type: 'text/csv' });
+  selectedGyroFile = new File([gyrLines.join('\n')], 'Sample_Gyroscope_20Hz.csv', { type: 'text/csv' });
+
+  document.getElementById('label-accel').innerHTML = `<span class="font-mono font-semibold text-indigo-700">✓ Sample_Accelerometer_20Hz.csv</span> (400 rows)`;
+  document.getElementById('label-gyro').innerHTML = `<span class="font-mono font-semibold text-indigo-700">✓ Sample_Gyroscope_20Hz.csv</span> (400 rows)`;
+
+  submitCsvFiles(selectedAccelFile, selectedGyroFile);
+});
+
+// Boot (+ optional ?tab=live|eval|bench|csv and ?demo=Walking query parameters)
+loadMetrics().then(() => {
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab');
+  if (tab) {
+    const btn = document.querySelector(`.tab-btn[data-tab="tab-${tab}"]`);
+    if (btn) btn.click();
+  }
+  const demo = params.get('demo');
+  if (demo && ACTIVITY_STYLE[demo]) {
+    startSimulator(demo);
+    // Immediately fill the rest of the 100-sample window and trigger a live prediction for instant visual demo
+    while (accBuffer.length < WINDOW_SIZE) {
+      const s = generateSimulatedSample(demo, simTick++);
+      pushSample(s.acc, s.gyr);
+    }
+    updateLiveCharts();
+    triggerLivePredict();
+  }
+});
+</script>
+</body>
+</html>
